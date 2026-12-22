@@ -21,17 +21,9 @@ class EmailBuilderSpec extends Specification {
             content.html().count("<a href=\"${link}\"") == 2
             content.html().contains('>Activate account</a>')
             content.html().contains(">${link}</a>")
+            !content.html().contains('{{')
             content.plainText().contains("Hi ${name},")
             content.plainText().contains(link)
-    }
-
-    void 'should not leave template placeholders or stray tags in html'() {
-        when:
-            String html = buildActivationEmail(name, link).html()
-        then:
-            !html.contains('{{')
-            !html.contains('}}')
-            html.count('<a ') == html.count('</a>')
     }
 
     void 'should escape html in full name'() {

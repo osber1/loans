@@ -46,39 +46,26 @@ class NotificationOutboxRelayIntegrationSpec extends AbstractControllerSpec {
                 [clientId: CLIENT_ID, fullName: NAME, email: CLIENT_EMAIL, activationToken: TOKEN]
     }
 
-    void 'should keep the message pending when the exchange has no binding to a queue'() {
+    void 'should keep the message pending until the broker is repaired when #problem'() {
         given:
             NotificationOutbox row = savePendingMessage()
-            rabbitAdmin.removeBinding(new Binding(QUEUE, Binding.DestinationType.QUEUE, EXCHANGE, ROUTING_KEY, [:]))
+            breakTopology(rabbitAdmin)
         when:
             int published = outboxService.relayPending()
         then:
             published == 0
             notificationOutboxRepository.findById(row.id).get().publishedAt == null
-    }
-
-    void 'should keep the message pending when the exchange does not exist'() {
-        given:
-            NotificationOutbox row = savePendingMessage()
-            rabbitAdmin.deleteExchange(EXCHANGE)
-        when:
-            int published = outboxService.relayPending()
-        then:
-            published == 0
-            notificationOutboxRepository.findById(row.id).get().publishedAt == null
-    }
-
-    void 'should relay the message once the broker topology is back'() {
-        given:
-            NotificationOutbox row = savePendingMessage()
-            rabbitAdmin.deleteExchange(EXCHANGE)
-            outboxService.relayPending()
         when:
             rabbitAdmin.initialize()
-            int published = outboxService.relayPending()
         then:
-            published == 1
+            outboxService.relayPending() == 1
             notificationOutboxRepository.findById(row.id).get().publishedAt != null
+        where:
+            problem                                | breakTopology
+            'the exchange is not bound to a queue' | { RabbitAdmin admin ->
+                admin.removeBinding(new Binding(QUEUE, Binding.DestinationType.QUEUE, EXCHANGE, ROUTING_KEY, [:]))
+            }
+            'the exchange does not exist'          | { RabbitAdmin admin -> admin.deleteExchange(EXCHANGE) }
     }
 
     private NotificationOutbox savePendingMessage() {

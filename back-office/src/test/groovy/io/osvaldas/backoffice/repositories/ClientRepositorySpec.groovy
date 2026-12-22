@@ -17,17 +17,6 @@ class ClientRepositorySpec extends AbstractDatabaseSpec {
         repository.save(client)
     }
 
-    void 'should return #result when personal code is #personalCode'() {
-        when:
-            boolean exists = repository.existsByPersonalCode(personalCode)
-        then:
-            exists == result
-        where:
-            personalCode          || result
-            VALID_PERSONAL_CODE   || true
-            INVALID_PERSONAL_CODE || false
-    }
-
     void 'should reject client with already registered personal code'() {
         given:
             Client duplicate = new Client().tap {

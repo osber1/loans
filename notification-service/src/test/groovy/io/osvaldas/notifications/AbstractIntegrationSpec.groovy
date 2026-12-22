@@ -7,13 +7,13 @@ import org.springframework.test.context.DynamicPropertySource
 import org.testcontainers.containers.GenericContainer
 import org.testcontainers.rabbitmq.RabbitMQContainer
 
-import io.osvaldas.notifications.domain.emails.AbstractEmailSpec
+import spock.lang.Specification
 
 /**
  * The containers must not be stopped after a spec: the other specs and the cached Spring context still use them.
  */
 @SpringBootTest
-abstract class AbstractIntegrationSpec extends AbstractEmailSpec {
+abstract class AbstractIntegrationSpec extends Specification {
 
     static final int MAILPIT_SMTP_PORT = 1025
 

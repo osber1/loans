@@ -17,14 +17,15 @@ class ActivationTokensSpec extends Specification {
             ActivationTokens.hash('token') == '3c469e9d6c5875d37a43f353d4f88e61fcf812c66eee3457465a40b0da4153e0'
     }
 
-    void 'should match only the token the hash was made from'() {
-        given:
-            String hash = ActivationTokens.hash('token')
+    void 'should answer #matches when #token is compared with the hash of #hashedToken'() {
         expect:
-            ActivationTokens.matches('token', hash)
-            !ActivationTokens.matches('other', hash)
-            !ActivationTokens.matches(null, hash)
-            !ActivationTokens.matches('token', null)
+            ActivationTokens.matches(token, hashedToken?.with { ActivationTokens.hash(it) }) == matches
+        where:
+            token   | hashedToken || matches
+            'token' | 'token'     || true
+            'other' | 'token'     || false
+            null    | 'token'     || false
+            'token' | null        || false
     }
 
 }

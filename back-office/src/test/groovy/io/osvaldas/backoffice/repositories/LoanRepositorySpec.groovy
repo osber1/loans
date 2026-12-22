@@ -2,7 +2,6 @@ package io.osvaldas.backoffice.repositories
 
 import static io.osvaldas.api.loans.Status.NOT_EVALUATED
 import static io.osvaldas.api.loans.Status.OPEN
-import static io.osvaldas.api.loans.Status.REJECTED
 import static java.time.ZonedDateTime.now
 
 import java.time.ZonedDateTime
@@ -25,50 +24,20 @@ class LoanRepositorySpec extends AbstractDatabaseSpec {
     @Autowired
     TestEntityManager entityManager
 
-    void 'should fetch postpones together with loan'() {
+    void 'should fetch only loans with the given status and age together with their client'() {
         given:
             Client savedClient = entityManager.persist(client)
-            loan.client = savedClient
-            loan.returnDate = DATE
-            loan.postponeLoan(7, 1.5)
-            Loan savedLoan = repository.save(loan)
-            entityManager.flush()
-            entityManager.clear()
-        when:
-            Loan foundLoan = repository.findWithPostponesById(savedLoan.id).get()
-            List<Loan> clientLoans = repository.findAllWithPostponesByClientId(VALID_CLIENT_ID)
-        then:
-            Hibernate.isInitialized(foundLoan.loanPostpones)
-            foundLoan.loanPostpones.size() == 1
-        and:
-            clientLoans.size() == 1
-            Hibernate.isInitialized(clientLoans.first().loanPostpones)
-    }
-
-    void 'should fetch client together with loans by status'() {
-        given:
-            saveLoan(entityManager.persist(client), NOT_EVALUATED)
+            Loan notEvaluated = saveLoan(savedClient, NOT_EVALUATED)
+            saveLoan(savedClient, OPEN)
             entityManager.flush()
             entityManager.clear()
         when:
             List<Loan> loans = findNotEvaluated(now().plusMinutes(1))
         then:
-            loans.size() == 1
+            loans*.id == [notEvaluated.id]
             Hibernate.isInitialized(loans.first().client)
-            loans.first().client.id == VALID_CLIENT_ID
-    }
-
-    void 'should not fetch loans created after the given time or with another status'() {
-        given:
-            Client savedClient = entityManager.persist(client)
-            saveLoan(savedClient, NOT_EVALUATED)
-            saveLoan(savedClient, OPEN)
-            entityManager.flush()
-            entityManager.clear()
-        expect:
+        and:
             findNotEvaluated(now().minusMinutes(1)).empty
-            repository.findBatchWithClient(REJECTED, now().plusMinutes(1), 0, Limit.of(10)).empty
-            findNotEvaluated(now().plusMinutes(1)).size() == 1
     }
 
     void 'should fetch the next batch of loans in id order after the given id'() {

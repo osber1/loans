@@ -4,9 +4,13 @@ import static com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import static com.github.tomakehurst.wiremock.client.WireMock.containing
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import static io.osvaldas.api.clients.Status.ACTIVE
+import static io.osvaldas.api.clients.Status.DELETED
+import static io.osvaldas.api.clients.Status.INACTIVE
+import static io.osvaldas.api.clients.Status.REGISTERED
 import static io.osvaldas.api.loans.Status.NOT_EVALUATED
 import static io.osvaldas.api.loans.Status.OPEN
 import static io.osvaldas.api.loans.Status.REJECTED
+import static java.time.Instant.parse
 import static org.springframework.http.HttpHeaders.CONTENT_TYPE
 import static org.springframework.http.HttpStatus.ACCEPTED
 import static org.springframework.http.HttpStatus.BAD_GATEWAY
@@ -19,7 +23,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 
 import org.springframework.mock.web.MockHttpServletResponse
-import org.springframework.transaction.annotation.Transactional
 
 import com.github.tomakehurst.wiremock.client.WireMock
 import com.github.tomakehurst.wiremock.stubbing.StubMapping
@@ -38,25 +41,6 @@ class LoansControllerSpec extends AbstractControllerSpec {
     @Shared
     LoanRequest loanRequest = buildLoanRequest(100.00)
 
-    void 'should return loan when it exists'() {
-        given:
-            Loan savedLoan = loanRepository.save(buildLoanWithoutId(100.0))
-        when:
-            MockHttpServletResponse response = mockMvc.perform(get('/api/v1/loans/{loanId}', savedLoan.id)
-                .contentType(APPLICATION_JSON))
-                .andReturn().response
-        then:
-            response.status == OK.value()
-        and:
-            with(objectMapper.readValue(response.contentAsString, LoanResponse)) {
-                id() == savedLoan.id
-                amount() == savedLoan.amount
-                interestRate() == savedLoan.interestRate
-                termInMonths() == savedLoan.termInMonths
-                returnDate().toLocalDate() == savedLoan.returnDate.toLocalDate()
-            }
-    }
-
     void 'should throw an exception when loan not found'() {
         when:
             MockHttpServletResponse response = mockMvc.perform(get('/api/v1/loans/{id}', LOAN_ID)
@@ -68,19 +52,23 @@ class LoansControllerSpec extends AbstractControllerSpec {
             response.contentAsString.contains(LOAN_NOT_FOUND.formatted(LOAN_ID))
     }
 
-    void 'should throw an exception when client not found'() {
+    void 'should answer not found when loans of an unknown client are #action'() {
         when:
-            MockHttpServletResponse response = mockMvc.perform(get('/api/v1/loans')
+            MockHttpServletResponse response = mockMvc.perform(request
                 .param('clientId', CLIENT_ID)
+                .content(new JsonBuilder(loanRequest) as String)
                 .contentType(APPLICATION_JSON))
                 .andReturn().response
         then:
             response.status == NOT_FOUND.value()
         and:
-            response.contentAsString.contains(CLIENT_NOT_FOUND.formatted(CLIENT_ID))
+            response.contentAsString.contains(CLIENT_NOT_FOUND)
+        where:
+            action  | request
+            'read'  | get('/api/v1/loans')
+            'taken' | post('/api/v1/loans')
     }
 
-    @Transactional
     void 'should fail when loan limit is exceeded'() {
         given:
             clientRepository.save(activeClientWithId)
@@ -95,48 +83,60 @@ class LoansControllerSpec extends AbstractControllerSpec {
         and:
             response.contentAsString.contains(LOAN_LIMIT_EXCEEDS)
         and:
-            REJECTED == loanRepository.findAll().last().status
+            loanRepository.findAll()*.status == [REJECTED]
     }
 
-    void 'should reject term of #term months with a problem response'() {
+    void 'should reject a loan of #amount for #term months because of #field'() {
         given:
             clientRepository.save(activeClientWithId)
         when:
-            MockHttpServletResponse response = postLoanRequest(new LoanRequest(100.0, term), CLIENT_ID)
+            MockHttpServletResponse response = postLoanRequest(new LoanRequest(amount, term), CLIENT_ID)
         then:
             response.status == BAD_REQUEST.value()
             response.contentType.startsWith('application/problem+json')
         and:
-            objectMapper.readValue(response.contentAsString, Map).errors.any { it.startsWith('termInMonths: ') }
+            objectMapper.readValue(response.contentAsString, Map).errors.every { it.startsWith("${field}: ") }
         and:
             loanRepository.findAll().empty
         where:
-            term << [361, 2000000000, 0]
+            amount | term || field
+            100.0  | 361  || 'termInMonths'
+            100.0  | 0    || 'termInMonths'
+            100.0  | null || 'termInMonths'
+            0.99   | 12   || 'amount'
+            null   | 12   || 'amount'
     }
 
-    void 'should fail when client is not active'() {
+    void 'should not give a loan to a client that is #status'() {
         given:
-            clientRepository.save(registeredClientWithId)
+            clientRepository.save(buildClient(CLIENT_ID, [] as Set, status))
         when:
-            MockHttpServletResponse response = postLoanRequest(buildLoanRequest(100.0), CLIENT_ID)
+            MockHttpServletResponse response = postLoanRequest(loanRequest, CLIENT_ID)
         then:
             response.status == BAD_REQUEST.value()
         and:
             response.contentAsString.contains(CLIENT_NOT_ACTIVE)
+        and:
+            loanRepository.findAll().empty
+        where:
+            status << [REGISTERED, INACTIVE, DELETED]
     }
 
     void 'should return loan with postpones when open-in-view is disabled'() {
         given:
             Loan savedLoan = saveClientWithPostponedLoan()
         when:
-            MockHttpServletResponse response = mockMvc.perform(get('/api/v1/loans/{loanId}', savedLoan.id)
-                .contentType(APPLICATION_JSON))
+            MockHttpServletResponse response = mockMvc.perform(get('/api/v1/loans/{loanId}', savedLoan.id))
                 .andReturn().response
         then:
             response.status == OK.value()
         and:
             with(objectMapper.readValue(response.contentAsString, LoanResponse)) {
                 id() == savedLoan.id
+                amount() == savedLoan.amount
+                interestRate() == savedLoan.interestRate
+                termInMonths() == savedLoan.termInMonths
+                returnDate().toInstant() == savedLoan.returnDate.toInstant()
                 loanPostpones()*.interestRate() == [15.00]
             }
     }
@@ -171,6 +171,8 @@ class LoansControllerSpec extends AbstractControllerSpec {
             loanResponse.status() == OPEN
             loanResponse.amount() == loanRequest.amount()
             loanResponse.termInMonths() == loanRequest.termInMonths()
+            loanResponse.interestRate() == 10
+            loanResponse.returnDate().toInstant() == parse('2022-10-12T10:10:10Z')
             loanRepository.findById(loanResponse.id()).get().status == OPEN
         and:
             clientRepository.findById(CLIENT_ID).get().version == clientVersion
@@ -247,11 +249,7 @@ class LoansControllerSpec extends AbstractControllerSpec {
     }
 
     private String toJson(Object object) {
-        try {
-            return objectMapper.writeValueAsString(object)
-        } catch (IOException e) {
-            throw new UncheckedIOException(e)
-        }
+        objectMapper.writeValueAsString(object)
     }
 
 }

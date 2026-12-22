@@ -7,11 +7,11 @@ import java.time.ZonedDateTime
 
 import io.osvaldas.api.risk.validation.RiskValidationRequest
 import io.osvaldas.api.risk.validation.RiskValidationResponse
-import io.osvaldas.risk.AbstractSpec
 import spock.lang.Shared
+import spock.lang.Specification
 import spock.lang.Subject
 
-class ValidationServiceSpec extends AbstractSpec {
+class ValidationServiceSpec extends Specification {
 
     @Shared
     BigDecimal amount = 55.5
@@ -20,7 +20,7 @@ class ValidationServiceSpec extends AbstractSpec {
     ZonedDateTime requestedAt = ZonedDateTime.parse('2022-10-11T23:30:00Z')
 
     @Shared
-    RiskValidationRequest request = new RiskValidationRequest(1L, clientId, amount, 1L, requestedAt)
+    RiskValidationRequest request = new RiskValidationRequest(1L, 'clientId', amount, 1L, requestedAt)
 
     ValidationRule firstRule = Mock()
 

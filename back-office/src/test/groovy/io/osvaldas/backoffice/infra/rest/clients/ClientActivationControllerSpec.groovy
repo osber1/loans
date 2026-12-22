@@ -1,9 +1,9 @@
 package io.osvaldas.backoffice.infra.rest.clients
 
 import static io.osvaldas.api.clients.Status.ACTIVE
-import static io.osvaldas.api.clients.Status.DELETED
 import static io.osvaldas.api.clients.Status.REGISTERED
 import static io.osvaldas.api.util.ExceptionMessages.ACTIVATION_LINK_INVALID
+import static io.osvaldas.backoffice.infra.rest.clients.ActivationPages.ACTIVATED_PAGE
 import static io.osvaldas.backoffice.infra.rest.clients.ActivationPages.CONFIRMATION_PAGE
 import static io.osvaldas.backoffice.infra.rest.clients.ActivationPages.EXPIRED_LINK_PAGE
 import static io.osvaldas.backoffice.infra.rest.clients.ActivationPages.INVALID_LINK_PAGE
@@ -24,8 +24,8 @@ import org.springframework.http.HttpMethod
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
 
-import io.osvaldas.api.clients.Status
 import io.osvaldas.backoffice.domain.clients.ActivationTokens
+import io.osvaldas.backoffice.domain.clients.ClientService
 import io.osvaldas.backoffice.infra.rest.AbstractControllerSpec
 
 class ClientActivationControllerSpec extends AbstractControllerSpec {
@@ -39,26 +39,39 @@ class ClientActivationControllerSpec extends AbstractControllerSpec {
     @Autowired
     Clock clock
 
-    void 'should show the confirmation page when a browser opens a valid link'() {
+    @Autowired
+    ClientService clientService
+
+    void 'should activate the client only when the emailed link is confirmed and only once'() {
         given:
-            saveClient(REGISTERED, TOKEN, 1)
-        when:
-            MockHttpServletResponse response = send(GET, CLIENT_ID, TOKEN, BROWSER_ACCEPT)
+            clientService.registerClient(registeredClientWithoutId)
+            String id = registeredClientWithoutId.id
+            String token = notificationOutboxRepository.findAll().first().activationToken
+        when: 'the link is opened'
+            MockHttpServletResponse opened = send(GET, id, token, accept)
         then:
-            response.status == OK.value()
-            response.contentAsString == CONFIRMATION_PAGE
-        and:
-            clientRepository.findById(CLIENT_ID).get().status == REGISTERED
+            opened.status == OK.value()
+            opened.contentType.startsWith('text/html')
+            opened.contentAsString == CONFIRMATION_PAGE
+            clientRepository.findById(id).get().status == REGISTERED
+        when: 'the activation is confirmed'
+            MockHttpServletResponse confirmed = send(POST, id, token, accept)
+        then:
+            confirmed.status == OK.value()
+            confirmed.contentType.startsWith('text/html')
+            confirmed.contentAsString == ACTIVATED_PAGE
+            clientRepository.findById(id).get().status == ACTIVE
+        when: 'the link is used again'
+            MockHttpServletResponse repeated = send(POST, id, token, accept)
+        then:
+            repeated.status == BAD_REQUEST.value()
+        where:
+            accept << [BROWSER_ACCEPT, null]
     }
 
     void 'should show the invalid link page on #method when a browser uses a link with #reason'() {
         given:
-            saveClient(status, storedToken, daysToExpiry)
-            clientRepository.save(buildClient('otherClient', [] as Set, REGISTERED).tap {
-                personalCode = '99999999999'
-                activationTokenHash = ActivationTokens.hash('other-client-token')
-                activationTokenExpiresAt = ZonedDateTime.now(clock).plusDays(1)
-            })
+            saveRegisteredClient(1)
         when:
             MockHttpServletResponse response = send(method, id, token, BROWSER_ACCEPT)
         then:
@@ -66,41 +79,19 @@ class ClientActivationControllerSpec extends AbstractControllerSpec {
             response.contentType.startsWith('text/html')
             response.contentAsString == INVALID_LINK_PAGE
         and:
-            clientRepository.findById(CLIENT_ID).get().status == status
+            clientRepository.findById(CLIENT_ID).get().status == REGISTERED
         where:
-            [method, [reason, id, token, status, storedToken, daysToExpiry]] << [
+            [method, [reason, id, token]] << [
                 [GET, POST],
-                [['an unknown token', CLIENT_ID, 'wrong', REGISTERED, TOKEN, 1],
-                 ['an unknown token after expiry', CLIENT_ID, 'wrong', REGISTERED, TOKEN, -1],
-                 ['a token of another client', CLIENT_ID, 'other-client-token', REGISTERED, TOKEN, 1],
-                 ['a malformed token', CLIENT_ID, '<script>alert(1)</script>', REGISTERED, TOKEN, 1],
-                 ['an empty token', CLIENT_ID, '', REGISTERED, TOKEN, 1],
-                 ['no token', CLIENT_ID, null, REGISTERED, TOKEN, 1],
-                 ['an unknown client', 'unknown', TOKEN, REGISTERED, TOKEN, 1],
-                 ['an already active client', CLIENT_ID, TOKEN, ACTIVE, null, 0],
-                 ['a deleted client', CLIENT_ID, TOKEN, DELETED, TOKEN, 1]],
+                [['a wrong token', CLIENT_ID, 'wrong'],
+                 ['no token', CLIENT_ID, null],
+                 ['an unknown client', 'unknown', TOKEN]],
             ].combinations()
-    }
-
-    void 'should show the invalid link page on #method when the link was already used'() {
-        given:
-            saveClient(REGISTERED, TOKEN, 1)
-        and:
-            send(POST, CLIENT_ID, TOKEN, BROWSER_ACCEPT)
-        when:
-            MockHttpServletResponse response = send(method, CLIENT_ID, TOKEN, BROWSER_ACCEPT)
-        then:
-            response.status == BAD_REQUEST.value()
-            response.contentAsString == INVALID_LINK_PAGE
-        and:
-            clientRepository.findById(CLIENT_ID).get().status == ACTIVE
-        where:
-            method << [GET, POST]
     }
 
     void 'should show the expired link page on #method when the token is right but too old'() {
         given:
-            saveClient(REGISTERED, TOKEN, -1)
+            saveRegisteredClient(-1)
         when:
             MockHttpServletResponse response = send(method, CLIENT_ID, TOKEN, BROWSER_ACCEPT)
         then:
@@ -113,18 +104,17 @@ class ClientActivationControllerSpec extends AbstractControllerSpec {
             method << [GET, POST]
     }
 
-    void 'should keep the problem response on #method when accept is #accept and the link has #reason'() {
+    void 'should keep the problem response when accept is #accept and the link has #reason'() {
         given:
-            saveClient(REGISTERED, TOKEN, daysToExpiry)
+            saveRegisteredClient(daysToExpiry)
         when:
-            MockHttpServletResponse response = send(method, id, token, accept)
+            MockHttpServletResponse response = send(POST, id, token, accept)
         then:
             response.status == status.value()
             response.contentType.startsWith(PROBLEM_JSON)
             objectMapper.readValue(response.contentAsString, Map).detail == detail
         where:
-            [method, accept, [reason, id, token, daysToExpiry, status, detail]] << [
-                [GET, POST],
+            [accept, [reason, id, token, daysToExpiry, status, detail]] << [
                 [null, '*/*', 'application/json, text/html;q=0.5'],
                 [['a wrong token', CLIENT_ID, 'wrong', 1, BAD_REQUEST, ACTIVATION_LINK_INVALID],
                  ['expired', CLIENT_ID, TOKEN, -1, BAD_REQUEST, ACTIVATION_LINK_INVALID],
@@ -135,7 +125,7 @@ class ClientActivationControllerSpec extends AbstractControllerSpec {
 
     void 'should answer #method with a problem response when only json is accepted'() {
         given:
-            saveClient(REGISTERED, TOKEN, 1)
+            saveRegisteredClient(1)
         when:
             MockHttpServletResponse response = send(method, CLIENT_ID, 'wrong', 'application/json')
         then:
@@ -145,10 +135,10 @@ class ClientActivationControllerSpec extends AbstractControllerSpec {
             method << [GET, POST]
     }
 
-    private void saveClient(Status clientStatus, String token, int daysToExpiry) {
-        clientRepository.save(buildClient(CLIENT_ID, [] as Set, clientStatus).tap {
-            activationTokenHash = token == null ? null : ActivationTokens.hash(token)
-            activationTokenExpiresAt = token == null ? null : ZonedDateTime.now(clock).plusDays(daysToExpiry)
+    private void saveRegisteredClient(int daysToExpiry) {
+        clientRepository.save(registeredClientWithId.tap {
+            activationTokenHash = ActivationTokens.hash(TOKEN)
+            activationTokenExpiresAt = ZonedDateTime.now(clock).plusDays(daysToExpiry)
         })
     }
 

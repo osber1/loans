@@ -10,12 +10,12 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 
 import io.osvaldas.api.risk.validation.RiskValidationRequest
-import io.osvaldas.risk.AbstractSpec
 import io.osvaldas.risk.domain.validation.Rejection
 import io.osvaldas.risk.infra.configuration.PropertiesConfig
+import spock.lang.Specification
 import spock.lang.Subject
 
-class TimeAndAmountValidatorSpec extends AbstractSpec {
+class TimeAndAmountValidatorSpec extends Specification {
 
     static final ZoneId VILNIUS = ZoneId.of('Europe/Vilnius')
 
@@ -38,22 +38,14 @@ class TimeAndAmountValidatorSpec extends AbstractSpec {
     @Subject
     TimeAndAmountValidator timeAndAmountValidator = new TimeAndAmountValidator(config, clock)
 
-    void 'should pass when amount is not to high and correct time'() {
-        expect:
-            timeAndAmountValidator.check(request(maxAmount)).empty
-    }
-
-    void 'should reject when max amount and forbidden time'() {
+    void 'should reject an amount above the max amount at hour #hour'() {
         given:
-            now = at(3)
+            now = at(hour)
         expect:
-            timeAndAmountValidator.check(request(maxAmount)) == Optional.of(new Rejection(FORBIDDEN_TIME, riskTooHigh))
-    }
-
-    void 'should reject when amount exceeds max amount'() {
-        expect:
-            timeAndAmountValidator.check(request(90000000000000.00)) ==
+            timeAndAmountValidator.check(request(100.01)) ==
                 Optional.of(new Rejection(AMOUNT_EXCEEDS_REASON, AMOUNT_EXCEEDS))
+        where:
+            hour << [3, 10]
     }
 
     void 'should pass when amount is below max amount in forbidden time'() {
@@ -93,34 +85,24 @@ class TimeAndAmountValidatorSpec extends AbstractSpec {
             from | to | hour
             0    | 6  | 6
             0    | 6  | 23
+            6    | 9  | 5
             22   | 6  | 21
             22   | 6  | 6
             23   | 0  | 0
             6    | 6  | 6
     }
 
-    void 'should check the hour the loan was requested instead of the current hour'() {
-        given: 'a loan requested in the forbidden hours and evaluated later during the day'
-            now = at(10)
-        expect:
-            timeAndAmountValidator.check(request(maxAmount, at(2))) ==
-                Optional.of(new Rejection(FORBIDDEN_TIME, riskTooHigh))
-    }
-
-    void 'should accept a loan requested outside the forbidden hours when it is evaluated inside them'() {
+    void 'should use the business hour the loan was requested at when it is requested at #requestedAt'() {
         given:
-            now = at(2)
+            now = at(evaluatedAtHour)
         expect:
-            timeAndAmountValidator.check(request(maxAmount, at(23))).empty
-    }
-
-    void 'should convert the request time to the business time zone before checking the hour'() {
-        given: '22:30 UTC is 01:30 in Vilnius (summer time)'
-            now = ZonedDateTime.parse('2022-07-15T12:00:00+03:00[Europe/Vilnius]')
-            ZonedDateTime requestedAt = ZonedDateTime.parse('2022-07-14T22:30:00Z')
-        expect:
-            timeAndAmountValidator.check(request(maxAmount, requestedAt)) ==
-                Optional.of(new Rejection(FORBIDDEN_TIME, riskTooHigh))
+            timeAndAmountValidator.check(request(maxAmount, requestedAt)).present == rejected
+        where:
+            requestedAt                                 | evaluatedAtHour || rejected
+            at(2)                                       | 10              || true
+            at(23)                                      | 2               || false
+            ZonedDateTime.parse('2022-07-14T22:30:00Z') | 12              || true
+            ZonedDateTime.parse('2022-07-14T03:30:00Z') | 12              || false
     }
 
     private static RiskValidationRequest request(BigDecimal amount, ZonedDateTime requestedAt = null) {

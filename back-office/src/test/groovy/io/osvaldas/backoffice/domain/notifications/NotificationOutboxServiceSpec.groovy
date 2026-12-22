@@ -44,72 +44,35 @@ class NotificationOutboxServiceSpec extends AbstractSpec {
     NotificationOutboxService service =
         new NotificationOutboxService(repository, messageProducer, rabbitProperties, clock, eventPublisher)
 
-    void 'should store the message and announce it when enqueuing'() {
+    void 'should publish #published in order and stop at the first failure when the broker fails on #failing'() {
         given:
-            NotificationOutbox saved
+            List<NotificationOutbox> rows = ['first', 'second', 'third'].collect {
+                new NotificationOutbox(it, NAME, CLIENT_EMAIL, TOKEN)
+            }
+            List<EmailMessage> attempts = []
         when:
-            service.enqueue(new EmailMessage(CLIENT_ID, NAME, CLIENT_EMAIL, TOKEN))
+            int count = service.relayPending()
         then:
-            1 * repository.save(_ as NotificationOutbox) >> { NotificationOutbox row -> saved = row }
-            1 * eventPublisher.publishEvent(new NotificationEnqueuedEvent())
-        and:
-            saved.clientId == CLIENT_ID
-            saved.fullName == NAME
-            saved.email == CLIENT_EMAIL
-            saved.activationToken == TOKEN
-            saved.publishedAt == null
-    }
-
-    void 'should publish pending messages in order and mark them as published'() {
-        given:
-            NotificationOutbox first = new NotificationOutbox('first', NAME, CLIENT_EMAIL, TOKEN)
-            NotificationOutbox second = new NotificationOutbox('second', NAME, CLIENT_EMAIL, TOKEN)
-        when:
-            int published = service.relayPending()
-        then:
-            1 * repository.lockPending(NotificationOutboxService.BATCH_SIZE) >> [first, second]
-        and:
-            1 * messageProducer.publish(new EmailMessage('first', NAME, CLIENT_EMAIL, TOKEN), EXCHANGE, ROUTING_KEY)
-        and:
-            1 * messageProducer.publish(new EmailMessage('second', NAME, CLIENT_EMAIL, TOKEN), EXCHANGE, ROUTING_KEY)
-        and:
-            published == 2
-            first.publishedAt == DATE
-            second.publishedAt == DATE
-    }
-
-    void 'should keep messages pending and stop at the first failure when the broker is unavailable'() {
-        given:
-            NotificationOutbox first = new NotificationOutbox('first', NAME, CLIENT_EMAIL, TOKEN)
-            NotificationOutbox second = new NotificationOutbox('second', NAME, CLIENT_EMAIL, TOKEN)
-        when:
-            int published = service.relayPending()
-        then:
-            1 * repository.lockPending(_) >> [first, second]
-            1 * messageProducer.publish(_, _, _) >> { throw new IllegalStateException('rabbit is down') }
-            0 * messageProducer.publish(_, _, _)
-        and:
-            published == 0
-            first.publishedAt == null
-            second.publishedAt == null
-    }
-
-    void 'should keep messages published before a failure'() {
-        given:
-            NotificationOutbox first = new NotificationOutbox('first', NAME, CLIENT_EMAIL, TOKEN)
-            NotificationOutbox second = new NotificationOutbox('second', NAME, CLIENT_EMAIL, TOKEN)
-        when:
-            int published = service.relayPending()
-        then:
-            1 * repository.lockPending(_) >> [first, second]
-            1 * messageProducer.publish(new EmailMessage('first', NAME, CLIENT_EMAIL, TOKEN), _, _)
-            1 * messageProducer.publish(new EmailMessage('second', NAME, CLIENT_EMAIL, TOKEN), _, _) >> {
-                throw new IllegalStateException('rabbit is down')
+            1 * repository.lockPending(NotificationOutboxService.BATCH_SIZE) >> rows
+            messageProducer.publish(_ as EmailMessage, EXCHANGE, ROUTING_KEY) >> { args ->
+                EmailMessage message = args[0]
+                attempts << message
+                if (message.clientId() == failing) {
+                    throw new IllegalStateException('rabbit is down')
+                }
             }
         and:
-            published == 1
-            first.publishedAt == DATE
-            second.publishedAt == null
+            attempts*.clientId() == published + (failing ? [failing] : [])
+            attempts.first() == new EmailMessage('first', NAME, CLIENT_EMAIL, TOKEN)
+        and:
+            count == published.size()
+            rows.findAll { it.publishedAt == DATE }*.clientId == published
+            rows.count { it.publishedAt == null } == rows.size() - published.size()
+        where:
+            failing  || published
+            null     || ['first', 'second', 'third']
+            'first'  || []
+            'second' || ['first']
     }
 
     void 'should purge messages published before the retention period'() {
