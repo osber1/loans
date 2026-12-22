@@ -7,7 +7,7 @@ final class SharedPostgres {
 
     static final String CREDENTIAL = 'root'
 
-    static final PostgreSQLContainer INSTANCE = new PostgreSQLContainer('postgres:18.7-alpine')
+    static final PostgreSQLContainer INSTANCE = new PostgreSQLContainer('postgres:19.0-alpine')
         .withDatabaseName('loans')
         .withUsername(CREDENTIAL)
         .withPassword(CREDENTIAL)
