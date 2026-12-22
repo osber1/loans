@@ -124,7 +124,6 @@ ext {
         'IfChainToSwitch',
         'RefactorSwitch',
         'UnnamedVariable',
-        'UnnecessarySemicolon',
         'HashCodeInObjectsHash',
         'PreferCharsetOverload',
         'ArrayEquals',
