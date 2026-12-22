@@ -17,6 +17,7 @@ dependencies {
         libs.mapstruct,
         libs.postgresql,
         libs.feign,
+        libs.feign.micrometer,
         libs.prometheus,
         libs.vault,
         libs.shedlock.spring,

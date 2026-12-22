@@ -13,6 +13,7 @@ spring:
     host: localhost
     listener:
       simple:
+        observation-enabled: true
         # A message that keeps failing is retried a few times and then rejected without requeue,
         # so the broker dead-letters it (see the notification-dlx policy in loans-infra)
         default-requeue-rejected: false
@@ -47,6 +48,11 @@ management:
   info:
     env:
       enabled: true
+  tracing:
+    sampling:
+      # Record only the traces that the Istio proxy started, not every scheduler run and health check.
+      # Spans are exported only where an OTLP endpoint is configured.
+      probability: 0
 
 email:
   senderAddress: hello@osber.com

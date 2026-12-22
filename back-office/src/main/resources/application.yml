@@ -44,6 +44,7 @@ spring:
     publisher-returns: true
     template:
       mandatory: true
+      observation-enabled: true
   web:
     error:
       include-message: always
@@ -63,6 +64,11 @@ management:
   info:
     env:
       enabled: true
+  tracing:
+    sampling:
+      # Record only the traces that the Istio proxy started, not every scheduler run and health check.
+      # Spans are exported only where an OTLP endpoint is configured.
+      probability: 0
 
 springdoc:
   show-actuator: true
