@@ -45,7 +45,7 @@ class IntegrationSpec extends AbstractIntegrationSpec {
     PollingConditions conditions = new PollingConditions(timeout: 10)
 
     void setup() {
-        send(mailhogRequest('/api/v1/messages').DELETE().build())
+        send(mailpitRequest('/api/v1/messages').DELETE().build())
     }
 
     void 'should send email when message is consumed'() {
@@ -55,17 +55,16 @@ class IntegrationSpec extends AbstractIntegrationSpec {
             amqpTemplate.convertAndSend(exchangeName, routingKeys, message)
         then:
             conditions.eventually {
-                List<Map> messages = mailhogMessages()
+                List<Map> messages = mailpitMessages()
                 assert messages.size() == 1
-                Map headers = messages[0].Content.Headers
-                assert headers.From == [emailSender]
-                assert headers.To == [receiverEmail]
-                assert headers.Subject == [emailSubject]
-                String body = messages[0].Content.Body
-                assert body.contains("Hi ${fullName},")
-                assert body.contains("/api/v1/clients/${clientId}/activation?token=${token}")
-                assert body.contains('text/plain')
-                assert body.contains('text/html')
+                Map email = mailpitGet("/api/v1/message/${messages[0].ID}")
+                assert email.From.Address == emailSender
+                assert email.To*.Address == [receiverEmail]
+                assert email.Subject == emailSubject
+                [email.Text, email.HTML].each { String body ->
+                    assert body.contains("Hi ${fullName},")
+                    assert body.contains("/api/v1/clients/${clientId}/activation?token=${token}")
+                }
             }
     }
 
@@ -80,7 +79,7 @@ class IntegrationSpec extends AbstractIntegrationSpec {
             }
         and:
             amqpTemplate.receive(queueName) == null
-            mailhogMessages().isEmpty()
+            mailpitMessages().isEmpty()
     }
 
     void 'should use a single json converting rabbit template and listener factory'() {
@@ -91,13 +90,17 @@ class IntegrationSpec extends AbstractIntegrationSpec {
                 instanceof JacksonJsonMessageConverter
     }
 
-    private static HttpRequest.Builder mailhogRequest(String path) {
-        HttpRequest.newBuilder(URI.create(mailhogApiUrl(path)))
+    private static HttpRequest.Builder mailpitRequest(String path) {
+        HttpRequest.newBuilder(URI.create(mailpitApiUrl(path)))
     }
 
-    private List<Map> mailhogMessages() {
-        HttpResponse<String> response = send(mailhogRequest('/api/v2/messages').GET().build())
-        (new JsonSlurper().parseText(response.body()) as Map).items as List<Map>
+    private List<Map> mailpitMessages() {
+        mailpitGet('/api/v1/messages').messages as List<Map>
+    }
+
+    private Map mailpitGet(String path) {
+        HttpResponse<String> response = send(mailpitRequest(path).GET().build())
+        new JsonSlurper().parseText(response.body()) as Map
     }
 
     private HttpResponse<String> send(HttpRequest request) {

@@ -17,9 +17,9 @@ import io.osvaldas.notifications.domain.emails.AbstractEmailSpec
 @SpringBootTest
 abstract class AbstractIntegrationSpec extends AbstractEmailSpec {
 
-    static final int MAILHOG_SMTP_PORT = 1025
+    static final int MAILPIT_SMTP_PORT = 1025
 
-    static final int MAILHOG_API_PORT = 8025
+    static final int MAILPIT_API_PORT = 8025
 
     static String exchangeName = 'internal.exchange'
 
@@ -32,11 +32,11 @@ abstract class AbstractIntegrationSpec extends AbstractEmailSpec {
     @ServiceConnection
     static RabbitMQContainer rabbitMQContainer = new RabbitMQContainer('rabbitmq:4.4.2-management-alpine')
 
-    static GenericContainer mailhogContainer = new GenericContainer<>('mailhog/mailhog:v1.0.1')
-        .withExposedPorts(MAILHOG_SMTP_PORT, MAILHOG_API_PORT)
+    static GenericContainer mailpitContainer = new GenericContainer<>('axllent/mailpit:v1.35.1')
+        .withExposedPorts(MAILPIT_SMTP_PORT, MAILPIT_API_PORT)
 
     static {
-        mailhogContainer.start()
+        mailpitContainer.start()
         rabbitMQContainer.start()
 
         rabbitMQContainer.with {
@@ -57,12 +57,12 @@ abstract class AbstractIntegrationSpec extends AbstractEmailSpec {
 
     @DynamicPropertySource
     static void mailProperties(DynamicPropertyRegistry registry) {
-        registry.add('spring.mail.host', mailhogContainer::getHost)
-        registry.add('spring.mail.port') { mailhogContainer.getMappedPort(MAILHOG_SMTP_PORT) }
+        registry.add('spring.mail.host', mailpitContainer::getHost)
+        registry.add('spring.mail.port') { mailpitContainer.getMappedPort(MAILPIT_SMTP_PORT) }
     }
 
-    static String mailhogApiUrl(String path) {
-        "http://${mailhogContainer.host}:${mailhogContainer.getMappedPort(MAILHOG_API_PORT)}${path}"
+    static String mailpitApiUrl(String path) {
+        "http://${mailpitContainer.host}:${mailpitContainer.getMappedPort(MAILPIT_API_PORT)}${path}"
     }
 
 }
