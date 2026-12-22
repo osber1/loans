@@ -8,3 +8,10 @@ spring:
 risk:
   checker:
     url: http://risk-checker.loans.svc.cluster.local:8081
+
+management:
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: http://otel-collector.loans.svc.cluster.local:4318/v1/traces

@@ -28,11 +28,11 @@ management:
   info:
     env:
       enabled: true
-  tracing:
-    sampling:
-      # Record only the traces that the Istio proxy started, not every scheduler run and health check.
-      # Spans are exported only where an OTLP endpoint is configured.
-      probability: 0
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: http://localhost:4318/v1/traces
 
 application:
   timeZone: Europe/Vilnius

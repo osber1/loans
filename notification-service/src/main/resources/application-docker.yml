@@ -3,3 +3,10 @@ spring:
     host: rabbitmq
   mail:
     host: mailpit
+
+management:
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: http://otel-collector:4318/v1/traces

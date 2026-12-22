@@ -50,6 +50,24 @@ class TracePropagationSpec extends AbstractControllerSpec {
             flags << ['01', '00']
     }
 
+    void 'should start a sampled trace when the request has none'() {
+        given:
+            clientRepository.save(activeClientWithId)
+            wireMock.stubFor(WireMock.post(urlPathEqualTo('/api/v1/validation'))
+                .willReturn(okJson(objectMapper.writeValueAsString(RiskValidationResponse.passed()))))
+        when:
+            MockHttpServletResponse response = mockMvc.perform(post('/api/v1/loans')
+                .param('clientId', CLIENT_ID)
+                .content(objectMapper.writeValueAsString(buildLoanRequest(100.0)))
+                .contentType(APPLICATION_JSON))
+                .andReturn().response
+        then:
+            response.status == OK.value()
+        and: 'the sampled bit is set, next to which the SDK may set the one for a random trace id'
+            wireMock.verify(1, postRequestedFor(urlPathEqualTo('/api/v1/validation'))
+                .withHeader('traceparent', matching('00-[0-9a-f]{32}-[0-9a-f]{16}-0[13]')))
+    }
+
     void 'should continue the incoming trace in the notification message'() {
         given:
             rabbitAdmin.purgeQueue(QUEUE)
