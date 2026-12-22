@@ -102,7 +102,7 @@ subprojects {
     tasks.withType(JavaCompile).configureEach {
         options.errorprone {
             disableWarningsInGeneratedCode = true
-            checks = disabled_error_prone_checks
+            checks = enabled_error_prone_rules.collectEntries { [(it): 'DEFAULT'] } + disabled_error_prone_checks
 
             String enabledRules = enabled_error_prone_rules.join(',')
             String disabledRules = disabled_error_prone_rules.join('|')
