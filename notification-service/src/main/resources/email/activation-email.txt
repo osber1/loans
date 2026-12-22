@@ -1,7 +1,7 @@
 Hi {{fullName}},
 
-Thank you for registering. Please open the link below to activate your account:
+Thank you for registering. Open the link below to activate your account:
 
 {{activationLink}}
 
-See you soon
+Didn't register? You can ignore this email and the account won't be activated.
