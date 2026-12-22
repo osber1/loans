@@ -22,7 +22,6 @@ public class RequestTracingAutoConfiguration {
         return new IncomingRequestSampler();
     }
 
-    // Probes and metric scrapes are incoming requests too, so the sampler alone would record them
     @Bean
     public ObservationPredicate actuatorRequestsNotObserved() {
         return (name, context) -> !(context instanceof ServerRequestObservationContext request
