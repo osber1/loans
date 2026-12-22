@@ -10,9 +10,7 @@ import org.testcontainers.rabbitmq.RabbitMQContainer
 import io.osvaldas.notifications.domain.emails.AbstractEmailSpec
 
 /**
- * Containers are started once per JVM (singleton container pattern) and are shared by all
- * integration specs and the cached Spring context. They are cleaned up by Testcontainers (Ryuk)
- * when the JVM exits, so they must not be stopped after an individual spec.
+ * The containers must not be stopped after a spec: the other specs and the cached Spring context still use them.
  */
 @SpringBootTest
 abstract class AbstractIntegrationSpec extends AbstractEmailSpec {
