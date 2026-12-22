@@ -1,5 +1,6 @@
 package io.osvaldas.backoffice.infra.rest
 
+import static io.osvaldas.backoffice.infra.configuration.AsyncConfig.NOTIFICATION_RELAY_EXECUTOR
 import static java.time.Clock.fixed
 import static java.time.Instant.parse
 import static java.time.ZoneId.of
@@ -11,6 +12,7 @@ import org.springframework.amqp.core.BindingBuilder
 import org.springframework.amqp.core.DirectExchange
 import org.springframework.amqp.core.Queue
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
@@ -19,6 +21,7 @@ import org.springframework.cache.CacheManager
 import org.springframework.cache.annotation.EnableCaching
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager
 import org.springframework.context.annotation.Bean
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.ContextConfiguration
 import org.springframework.test.web.servlet.MockMvc
@@ -41,6 +44,7 @@ import io.osvaldas.backoffice.repositories.ClientRepository
 import io.osvaldas.backoffice.repositories.LoanRepository
 import io.osvaldas.backoffice.repositories.NotificationOutboxRepository
 import spock.lang.Shared
+import spock.util.concurrent.PollingConditions
 
 @Testcontainers
 @ActiveProfiles('test')
@@ -88,7 +92,14 @@ abstract class AbstractControllerSpec extends AbstractSpec {
         rabbitMQContainer.start()
     }
 
+    @Autowired
+    @Qualifier(NOTIFICATION_RELAY_EXECUTOR)
+    ThreadPoolTaskExecutor notificationRelayExecutor
+
     void cleanup() {
+        new PollingConditions(timeout: 10, delay: 0.01).eventually {
+            assert notificationRelayExecutor.activeCount == 0 && notificationRelayExecutor.queueSize == 0
+        }
         notificationOutboxRepository.deleteAll()
         loanRepository.deleteAll()
         clientRepository.deleteAll()

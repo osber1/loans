@@ -3,6 +3,7 @@ package io.osvaldas.backoffice.infra.rest.clients
 import static io.osvaldas.api.clients.Status.ACTIVE
 import static io.osvaldas.api.clients.Status.DELETED
 import static io.osvaldas.api.clients.Status.REGISTERED
+import static java.util.concurrent.TimeUnit.SECONDS
 import static org.springframework.http.HttpStatus.BAD_REQUEST
 import static org.springframework.http.HttpStatus.CONFLICT
 import static org.springframework.http.HttpStatus.NOT_FOUND
@@ -13,13 +14,26 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 
+import java.util.concurrent.Callable
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
+
+import com.zaxxer.hikari.HikariDataSource
+
+import javax.sql.DataSource
 
 import io.osvaldas.api.clients.ClientRegisterRequest
 import io.osvaldas.api.clients.ClientResponse
 import io.osvaldas.backoffice.infra.rest.AbstractControllerSpec
 import io.osvaldas.backoffice.repositories.entities.NotificationOutbox
+
+import spock.util.concurrent.PollingConditions
 
 class ClientControllerSpec extends AbstractControllerSpec {
 
@@ -42,6 +56,11 @@ class ClientControllerSpec extends AbstractControllerSpec {
         version    : 0,
     ]
 
+    @Autowired
+    DataSource dataSource
+
+    PollingConditions conditions = new PollingConditions(timeout: 10)
+
     void 'should register new client without exposing the activation token'() {
         given:
             ClientRegisterRequest clientRequest = buildRegisterClientRequest()
@@ -62,18 +81,46 @@ class ClientControllerSpec extends AbstractControllerSpec {
             !response.contentAsString.contains('ctivation')
     }
 
-    void 'should store and relay the activation email when registering a client'() {
+    void 'should relay the activation email and forget its token when registering a client'() {
         when:
             MockHttpServletResponse response = sendRegistrationClientRequest(buildRegisterClientRequest())
         then:
-            List<NotificationOutbox> outbox = notificationOutboxRepository.findAll()
-            outbox.size() == 1
-            with(outbox.first()) {
-                clientId == objectMapper.readValue(response.contentAsString, ClientResponse).id()
-                fullName == 'Name Surname'
-                email == CLIENT_EMAIL
-                publishedAt != null
+            conditions.eventually {
+                List<NotificationOutbox> outbox = notificationOutboxRepository.findAll()
+                assert outbox.size() == 1
+                with(outbox.first()) {
+                    assert clientId == objectMapper.readValue(response.contentAsString, ClientResponse).id()
+                    assert fullName == 'Name Surname'
+                    assert email == CLIENT_EMAIL
+                    assert publishedAt != null
+                    assert activationToken == null
+                }
             }
+    }
+
+    void 'should register more clients at the same time than there are database connections'() {
+        given:
+            int clients = dataSource.unwrap(HikariDataSource).maximumPoolSize * 2
+            ExecutorService executor = Executors.newFixedThreadPool(clients)
+            CountDownLatch start = new CountDownLatch(1)
+        when:
+            List<Future<Integer>> statuses = (1..clients).collect { int number ->
+                executor.submit({
+                    start.await()
+                    String personalCode = 10000000000 + number
+                    send(post('/api/v1/clients'), VALID_REGISTRATION + [personalCode: personalCode]).status
+                } as Callable<Integer>)
+            }
+            start.countDown()
+        then:
+            statuses*.get(10, SECONDS).every { it == OK.value() }
+        and:
+            conditions.eventually {
+                assert notificationOutboxRepository.countByPublishedAtIsNull() == 0
+            }
+        cleanup:
+            executor.shutdownNow()
+            executor.awaitTermination(40, SECONDS)
     }
 
     void 'should not register a second client with the same personal code'() {
@@ -223,6 +270,19 @@ class ClientControllerSpec extends AbstractControllerSpec {
             '/api/v1/clients'                       | '1'  || ['b'] | '3'
             '/api/v1/clients/status?status=ACTIVE'  | '1'  || ['a'] | '2'
             '/api/v1/clients/status?status=DELETED' | '0'  || []    | '0'
+    }
+
+    void 'should return every client once when clients share a last name'() {
+        given:
+            ['c', 'a', 'd', 'b'].eachWithIndex { String id, int index ->
+                clientRepository.save(buildClient(id, [] as Set, ACTIVE).tap { personalCode = "1000000000${index}" })
+            }
+        expect:
+            (0..3).collectMany { int page ->
+                MockHttpServletResponse response =
+                    send(get('/api/v1/clients').param('page', "${page}").param('size', '1'))
+                List.of(objectMapper.readValue(response.contentAsString, ClientResponse[]))*.id()
+            } == ['a', 'b', 'c', 'd']
     }
 
     void 'should reject #parameter #value when listing clients from #url'() {
