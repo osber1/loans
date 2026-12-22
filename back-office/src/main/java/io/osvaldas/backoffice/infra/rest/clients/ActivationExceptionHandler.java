@@ -22,8 +22,8 @@ import io.osvaldas.backoffice.infra.exception.ApiExceptionHandler;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Shows activation failures as pages to browsers. The inherited handlers have to be in the same advice: Spring matches
- * an HTML-only handler to a request that accepts anything, unless a handler without a media type competes with it.
+ * The inherited handlers have to be in the same advice: Spring matches an HTML-only handler to a request that accepts
+ * anything, unless a handler without a media type competes with it.
  */
 @Slf4j
 @Order(HIGHEST_PRECEDENCE)

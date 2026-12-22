@@ -14,8 +14,7 @@ spring:
     listener:
       simple:
         observation-enabled: true
-        # A message that keeps failing is retried a few times and then rejected without requeue,
-        # so the broker dead-letters it (see the notification-dlx policy in loans-infra)
+        # Lets the broker dead-letter the message (see the notification-dlx policy in loans-infra)
         default-requeue-rejected: false
         retry:
           enabled: true
