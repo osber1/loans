@@ -7,10 +7,15 @@ dependencies {
         libs.spring.boot.starter.validation
     )
 
+    compileOnly(
+        libs.spring.boot.starter.opentelemetry
+    )
+
     testImplementation(
         libs.groovy,
         libs.spock.core,
-        libs.spock.spring
+        libs.spock.spring,
+        libs.spring.boot.starter.opentelemetry
     )
 
     testRuntimeOnly(

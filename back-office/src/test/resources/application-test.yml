@@ -10,6 +10,12 @@ spring:
           risk-checker:
             read-timeout: 500
 
+management:
+  tracing:
+    export:
+      otlp:
+        enabled: false
+
 rabbitmq:
   exchanges:
     internal: internal.exchange
