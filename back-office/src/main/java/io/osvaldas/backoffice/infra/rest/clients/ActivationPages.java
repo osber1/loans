@@ -11,6 +11,17 @@ final class ActivationPages {
         <p>You're all set. You can close this page.</p>
         """);
 
+    static final String INVALID_LINK_PAGE = page("This link doesn't work", """
+        <p>It may have expired or already been used, or part of the address may be missing.</p>
+        <p>If you've already activated your account, there's nothing more to do. Otherwise, try opening the link
+        from your activation email again.</p>
+        """);
+
+    static final String EXPIRED_LINK_PAGE = page("This link has expired", """
+        <p>Your account hasn't been activated, and this link can no longer be used.</p>
+        <p>Please contact us for help.</p>
+        """);
+
     private static final String LAYOUT = """
         <!doctype html>
         <html lang="en">
@@ -26,6 +37,7 @@ final class ActivationPages {
         .card { padding: 40px 32px; background: #fff; border: 1px solid #dfe5ee; border-radius: 12px; }
         h1 { margin: 0 0 24px; font-size: 26px; line-height: 34px; color: #14213d; }
         p { margin: 0; }
+        p + p { margin-top: 16px; }
         form { margin: 28px 0 0; }
         button { padding: 14px 28px; border: 1px solid #1f5eff; border-radius: 8px; background: #1f5eff;
           color: #fff; font: inherit; font-weight: 600; line-height: 20px; cursor: pointer; }
