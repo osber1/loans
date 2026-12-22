@@ -134,7 +134,7 @@ public class ClientService {
     }
 
     private static Pageable pageRequest(int page, int size) {
-        return PageRequest.of(page, size, Sort.by("lastName").descending());
+        return PageRequest.of(page, size, Sort.by("lastName").descending().and(Sort.by("id")));
     }
 
     private Client findClient(String id) {

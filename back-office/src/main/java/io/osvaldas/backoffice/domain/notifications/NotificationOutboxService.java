@@ -52,6 +52,7 @@ public class NotificationOutboxService {
                 break;
             }
             row.setPublishedAt(ZonedDateTime.now(clock));
+            row.setActivationToken(null);
             published++;
         }
         return published;
