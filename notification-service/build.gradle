@@ -7,7 +7,7 @@ dependencies {
     implementation(
         project(':amqp'),
         project(':api'),
-        libs.spring.boot.starter.amqp,
+        libs.spring.boot.starter.rabbitmq,
         libs.spring.boot.starter.mail,
         libs.spring.boot.starter.actuator,
         libs.prometheus,

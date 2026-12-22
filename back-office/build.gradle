@@ -7,7 +7,7 @@ dependencies {
     implementation(
         project(':amqp'),
         project(':api'),
-        libs.spring.boot.starter.amqp,
+        libs.spring.boot.starter.rabbitmq,
         libs.spring.boot.starter.data.jpa,
         libs.spring.data.envers,
         libs.spring.boot.starter.actuator,

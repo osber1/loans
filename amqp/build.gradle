@@ -4,7 +4,7 @@ plugins {
 
 dependencies {
     implementation(
-        libs.spring.boot.starter.amqp,
+        libs.spring.boot.starter.rabbitmq,
         libs.spring.boot.starter.validation
     )
 
