@@ -15,7 +15,7 @@
 | [Risk Checker Actuator](http://localhost:8081/actuator)          | [Risk Checker Actuator](http://risk.osber.io/actuator)                   |
 | [Notifications Service Actuator](http://localhost:8082/actuator) | [Notifications Service Actuator](http://notifications.osber.io/actuator) |
 | [RabbitMQ](http://localhost:15672)                               | [RabbitMQ](http://rabbitmq.osber.io)                                     |
-| [Mailhog](http://localhost:8025)                                 | [Mailhog](http://mailhog.osber.io)                                       |
+| [Mailpit](http://localhost:8025)                                 | [Mailpit](http://mailpit.osber.io)                                       |
 | [pgAdmin](http://localhost:5050)                                 | [pgAdmin](http://pgadmin.osber.io)                                       |
 | [Redis Commander](http://localhost:5123)                         | [Redis Commander](http://redis.osber.io)                                 |
 | [Vault](http://localhost:8200)                                   | [Vault](http://vault.osber.io)                                           |
@@ -78,8 +78,8 @@ The Cucumber scenarios in `acceptance-tests` call a running back-office, so they
 ./gradlew :acceptance-tests:acceptanceTest -Pacceptance.baseUri=http://host:port # any other back-office
 ```
 
-The scenarios read the activation email from Mailhog (`http://localhost:8025`, override with
-`-Pacceptance.mailhogUri=...` or `ACCEPTANCE_MAILHOG_URI`). The base URI can also be set with the
+The scenarios read the activation email from Mailpit (`http://localhost:8025`, override with
+`-Pacceptance.mailpitUri=...` or `ACCEPTANCE_MAILPIT_URI`). The base URI can also be set with the
 `ACCEPTANCE_BASE_URI` environment variable. The HTML report is written to
 `acceptance-tests/build/reports/cucumber/cucumber.html`.
 
@@ -106,7 +106,7 @@ with Trivy and, on `main`, builds and pushes the application images to DockerHub
 
 ## Flow
 
-1) Register user and open the activation link from the email (Mailhog), then confirm the activation on the page it shows.
+1) Register user and open the activation link from the email (Mailpit), then confirm the activation on the page it shows.
 2) Take loan.
 3) You can postpone loan.
 

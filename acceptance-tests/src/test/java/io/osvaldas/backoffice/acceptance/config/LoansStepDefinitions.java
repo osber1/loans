@@ -24,7 +24,7 @@ public class LoansStepDefinitions {
 
     private static final String BASE_URI = configured("acceptance.baseUri", "ACCEPTANCE_BASE_URI", "http://localhost:8080");
 
-    private static final String MAILHOG_URI = configured("acceptance.mailhogUri", "ACCEPTANCE_MAILHOG_URI", "http://localhost:8025");
+    private static final String MAILPIT_URI = configured("acceptance.mailpitUri", "ACCEPTANCE_MAILPIT_URI", "http://localhost:8025");
 
     private static final int EMAIL_ATTEMPTS = 20;
 
@@ -108,22 +108,29 @@ public class LoansStepDefinitions {
     private String activationTokenFromEmail() {
         Pattern link = Pattern.compile("/clients/" + Pattern.quote(clientId) + "/activation\\?token=([\\w-]+)");
         for (int attempt = 0; attempt < EMAIL_ATTEMPTS; attempt++) {
-            List<String> bodies = given()
-                .baseUri(MAILHOG_URI)
-                .queryParam("kind", "to")
-                .queryParam("query", clientEmail)
-                .get("/api/v2/search")
+            List<String> messageIds = given()
+                .baseUri(MAILPIT_URI)
+                .queryParam("query", "to:\"%s\"".formatted(clientEmail))
+                .get("/api/v1/search")
                 .jsonPath()
-                .getList("items.Content.Body", String.class);
-            for (String body : bodies) {
-                Matcher matcher = link.matcher(body);
+                .getList("messages.ID", String.class);
+            for (String messageId : messageIds) {
+                Matcher matcher = link.matcher(emailHtml(messageId));
                 if (matcher.find()) {
                     return matcher.group(1);
                 }
             }
             sleep();
         }
-        throw new AssertionError("No activation email for %s found in %s".formatted(clientEmail, MAILHOG_URI));
+        throw new AssertionError("No activation email for %s found in %s".formatted(clientEmail, MAILPIT_URI));
+    }
+
+    private static String emailHtml(String messageId) {
+        return given()
+            .baseUri(MAILPIT_URI)
+            .get("/api/v1/message/{messageId}", messageId)
+            .jsonPath()
+            .getString("HTML");
     }
 
     private static void sleep() {
