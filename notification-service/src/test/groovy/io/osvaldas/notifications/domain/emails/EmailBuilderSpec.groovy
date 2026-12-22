@@ -18,7 +18,9 @@ class EmailBuilderSpec extends Specification {
             EmailContent content = buildActivationEmail(name, link)
         then:
             content.html().contains("Hi ${name},")
-            content.html().contains("<a href=\"${link}\">Activate Now</a>")
+            content.html().count("<a href=\"${link}\"") == 2
+            content.html().contains('>Activate account</a>')
+            content.html().contains(">${link}</a>")
             content.plainText().contains("Hi ${name},")
             content.plainText().contains(link)
     }
@@ -51,7 +53,8 @@ class EmailBuilderSpec extends Specification {
         when:
             String html = buildActivationEmail(name, linkWithQuotes).html()
         then:
-            html.contains('<a href="http://localhost/a?b=1&amp;c=&quot;&gt;&lt;script&gt;">')
+            html.count('<a href="http://localhost/a?b=1&amp;c=&quot;&gt;&lt;script&gt;"') == 2
+            !html.contains('<script>')
     }
 
     void 'should not interpret placeholders or replacement tokens in user input'() {
