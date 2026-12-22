@@ -36,53 +36,52 @@ class RabbitMQMessageProducerSpec extends Specification {
             noExceptionThrown()
     }
 
-    void 'should fail when the broker rejects the message'() {
+    void 'should fail when #reason'() {
         when:
             producer.publish(PAYLOAD, EXCHANGE, ROUTING_KEY)
         then:
             1 * rabbitTemplate.convertAndSend(EXCHANGE, ROUTING_KEY, PAYLOAD, _ as CorrelationData) >> {
-                String exchange, String routingKey, Object payload, CorrelationData correlation ->
-                    correlation.future.complete(new CorrelationData.Confirm(false, 'no exchange'))
+                String exchange, String routingKey, Object payload, CorrelationData correlation -> answer(correlation)
             }
         and:
             AmqpException e = thrown()
-            e.message.contains('no exchange')
+            e.message.contains(message)
+        where:
+            reason                         | answer             || message
+            'the broker rejects it'        | this.&reject       || 'no exchange'
+            'it is returned as unroutable' | this.&returnBack   || 'could not be routed'
+            'the broker does not confirm'  | this.&stayQuiet    || 'No broker confirmation'
+            'the channel closes'           | this.&closeChannel || 'No broker confirmation'
     }
 
-    void 'should fail when the message is confirmed but returned as unroutable'() {
+    void 'should stay interrupted when interrupted while waiting for the broker'() {
+        given:
+            Thread.currentThread().interrupt()
         when:
             producer.publish(PAYLOAD, EXCHANGE, ROUTING_KEY)
         then:
-            1 * rabbitTemplate.convertAndSend(EXCHANGE, ROUTING_KEY, PAYLOAD, _ as CorrelationData) >> {
-                String exchange, String routingKey, Object payload, CorrelationData correlation ->
-                    correlation.returned = new ReturnedMessage(
-                        new Message(new byte[0]), 312, 'NO_ROUTE', exchange, routingKey)
-                    correlation.future.complete(new CorrelationData.Confirm(true, null))
-            }
-        and:
             AmqpException e = thrown()
-            e.message.contains('could not be routed')
+            e.cause instanceof InterruptedException
+        and:
+            Thread.interrupted()
     }
 
-    void 'should fail when the broker does not confirm in time'() {
-        when:
-            producer.publish(PAYLOAD, EXCHANGE, ROUTING_KEY)
-        then:
-            1 * rabbitTemplate.convertAndSend(EXCHANGE, ROUTING_KEY, PAYLOAD, _ as CorrelationData)
-        and:
-            thrown(AmqpException)
+    private static void reject(CorrelationData correlation) {
+        correlation.future.complete(new CorrelationData.Confirm(false, 'no exchange'))
     }
 
-    void 'should fail when the channel closes before the confirmation arrives'() {
-        when:
-            producer.publish(PAYLOAD, EXCHANGE, ROUTING_KEY)
-        then:
-            1 * rabbitTemplate.convertAndSend(EXCHANGE, ROUTING_KEY, PAYLOAD, _ as CorrelationData) >> {
-                String exchange, String routingKey, Object payload, CorrelationData correlation ->
-                    correlation.future.completeExceptionally(new IllegalStateException('channel closed'))
-            }
-        and:
-            thrown(AmqpException)
+    private static void returnBack(CorrelationData correlation) {
+        correlation.returned = new ReturnedMessage(
+            new Message(new byte[0]), 312, 'NO_ROUTE', EXCHANGE, ROUTING_KEY)
+        correlation.future.complete(new CorrelationData.Confirm(true, null))
+    }
+
+    private static void stayQuiet(CorrelationData correlation) {
+        assert !correlation.future.done
+    }
+
+    private static void closeChannel(CorrelationData correlation) {
+        correlation.future.completeExceptionally(new IllegalStateException('channel closed'))
     }
 
 }

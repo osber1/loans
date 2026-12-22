@@ -62,7 +62,6 @@ testcontainers_spock = { module = "org.testcontainers:testcontainers-spock" }
 testcontainers_postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
 testcontainers_rabbitmq = { module = "org.testcontainers:testcontainers-rabbitmq" }
 
-greenmail = { module = "com.icegreen:greenmail", version = "2.1.17" }
 
 awaitility = { module = "org.awaitility:awaitility" }
 

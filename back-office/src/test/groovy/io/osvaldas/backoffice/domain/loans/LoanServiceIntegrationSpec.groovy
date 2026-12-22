@@ -52,6 +52,15 @@ class LoanServiceIntegrationSpec extends AbstractDatabaseSpec {
 
     static final int PARALLEL_REQUESTS = 6
 
+    static final ZonedDateTime NOON = ZonedDateTime.parse('2022-03-15T12:00:00Z')
+
+    static final String VILNIUS_MORNING = '2022-07-15T08:00:00+03:00[Europe/Vilnius]'
+
+    static final List<String> UTC_LOANS =
+        ['2022-03-13T23:59:59Z', '2022-03-14T00:00:00Z', '2022-03-14T23:59:59Z', '2022-03-15T00:00:00Z']
+
+    static final List<String> ZONE_LOANS = ['2022-07-14T20:59:59Z', '2022-07-14T21:00:00Z', '2022-07-15T21:00:00Z']
+
     @SpringBean
     Clock clock = Stub()
 
@@ -84,8 +93,6 @@ class LoanServiceIntegrationSpec extends AbstractDatabaseSpec {
 
     ZonedDateTime today = ZonedDateTime.now(UTC)
 
-    ZonedDateTime noon = ZonedDateTime.parse('2022-03-15T12:00:00Z')
-
     RiskValidationRequest sentRequest
 
     ExecutorService executor = Executors.newFixedThreadPool(PARALLEL_REQUESTS)
@@ -96,14 +103,12 @@ class LoanServiceIntegrationSpec extends AbstractDatabaseSpec {
         clientRepository.deleteAll()
     }
 
-    void 'should count only active loans of the client taken today before the evaluated loan'() {
+    void 'should count only active loans of the client taken before the evaluated loan'() {
         given:
-            clock.instant() >> (noon.plusHours(1)).toInstant()
-            clock.zone >> (noon.plusHours(1)).zone
+            stopClockAt(NOON.plusHours(1))
             Client owner = clientRepository.save(client)
             Client otherClient = clientRepository.save(buildOtherClient())
             [OPEN, NOT_EVALUATED, REJECTED, CLOSED].each { saveLoan(owner, it) }
-            saveLoan(owner, OPEN, noon.minusDays(1))
             saveLoan(otherClient, OPEN)
             Loan evaluatedLoan = saveLoan(owner, NOT_EVALUATED)
             saveLoan(owner, OPEN)
@@ -115,17 +120,15 @@ class LoanServiceIntegrationSpec extends AbstractDatabaseSpec {
                 passedValidation()
             }
         and:
-            sentRequest.loansTakenToday() == 2L
-            sentRequest.requestedAt().toInstant() == noon.toInstant()
+            sentRequest.loansTakenToday() == 2
     }
 
-    void 'should not count loans taken on earlier days'() {
+    void 'should count loans of the business day of the request when it is #description'() {
         given:
-            clock.instant() >> (noon).toInstant()
-            clock.zone >> (noon).zone
+            stopClockAt(ZonedDateTime.parse(evaluatedAt))
             Client owner = clientRepository.save(client)
-            saveLoan(owner, OPEN, noon.minusDays(1))
-            Loan evaluatedLoan = saveLoan(owner, NOT_EVALUATED)
+            otherLoans.each { saveLoan(owner, OPEN, ZonedDateTime.parse(it)) }
+            Loan evaluatedLoan = saveLoan(owner, NOT_EVALUATED, ZonedDateTime.parse(requestedAt))
         when:
             loanService.validate(evaluatedLoan, VALID_CLIENT_ID)
         then:
@@ -134,59 +137,18 @@ class LoanServiceIntegrationSpec extends AbstractDatabaseSpec {
                 passedValidation()
             }
         and:
-            sentRequest.loansTakenToday() == 0L
-            sentRequest.requestedAt().toInstant() == noon.toInstant()
-    }
-
-    void 'should count the day the loan was requested when it is evaluated after midnight'() {
-        given: 'a loan requested at 23:58 that is only evaluated at 00:10 of the next day'
-            ZonedDateTime requestedAt = noon.minusDays(1).withHour(23).withMinute(58)
-            clock.instant() >> (noon.withHour(0).withMinute(10)).toInstant()
-            clock.zone >> (noon.withHour(0).withMinute(10)).zone
-            Client owner = clientRepository.save(client)
-            saveLoan(owner, OPEN, noon.minusDays(2))
-            saveLoan(owner, OPEN, requestedAt.minusHours(12))
-            saveLoan(owner, OPEN, requestedAt.minusMinutes(30))
-            Loan evaluatedLoan = saveLoan(owner, NOT_EVALUATED, requestedAt)
-            saveLoan(owner, OPEN, noon.withHour(0).withMinute(5))
-        when:
-            loanService.validate(evaluatedLoan, VALID_CLIENT_ID)
-        then:
-            1 * riskCheckerClient.validate(_ as RiskValidationRequest) >> { RiskValidationRequest request ->
-                sentRequest = request
-                passedValidation()
-            }
-        and:
-            sentRequest.loansTakenToday() == 2L
-            sentRequest.requestedAt().toInstant() == requestedAt.toInstant()
-    }
-
-    void 'should use the business time zone to find the day the loan was requested'() {
-        given: '22:30 UTC is already after midnight in Vilnius (UTC+3 in summer)'
-            ZonedDateTime requestedAt = ZonedDateTime.parse('2022-07-14T22:30:00Z')
-            clock.instant() >> (ZonedDateTime.parse('2022-07-15T08:00:00+03:00[Europe/Vilnius]')).toInstant()
-            clock.zone >> (ZonedDateTime.parse('2022-07-15T08:00:00+03:00[Europe/Vilnius]')).zone
-            Client owner = clientRepository.save(client)
-            saveLoan(owner, OPEN, ZonedDateTime.parse('2022-07-14T20:00:00Z'))
-            saveLoan(owner, OPEN, ZonedDateTime.parse('2022-07-14T21:30:00Z'))
-            Loan evaluatedLoan = saveLoan(owner, NOT_EVALUATED, requestedAt)
-        when:
-            loanService.validate(evaluatedLoan, VALID_CLIENT_ID)
-        then: 'only the loan taken after local midnight (21:00 UTC) counts'
-            1 * riskCheckerClient.validate(_ as RiskValidationRequest) >> { RiskValidationRequest request ->
-                sentRequest = request
-                passedValidation()
-            }
-        and:
-            sentRequest.loansTakenToday() == 1L
-            sentRequest.requestedAt().toInstant() == requestedAt.toInstant()
+            sentRequest.loansTakenToday() == count
+            sentRequest.requestedAt().toInstant() == ZonedDateTime.parse(requestedAt).toInstant()
+        where:
+            description                | requestedAt            | evaluatedAt            | otherLoans || count
+            'evaluated after midnight' | '2022-03-14T23:58:00Z' | '2022-03-15T00:10:00Z' | UTC_LOANS  || 2
+            'made ahead of UTC'        | '2022-07-14T22:30:00Z' | VILNIUS_MORNING        | ZONE_LOANS || 1
     }
 
     void 'should not overwrite a loan that was evaluated by someone else in the meantime'() {
         given:
-            clock.instant() >> (noon).toInstant()
-            clock.zone >> (noon).zone
-            riskCheckerClient.validate(_ as RiskValidationRequest) >>> [passedValidation(), passedValidation()]
+            stopClockAt(NOON)
+            riskCheckerClient.validate(_ as RiskValidationRequest) >> passedValidation()
             Client owner = clientRepository.save(client)
             Long loanId = saveLoan(owner, NOT_EVALUATED).id
             Loan firstCopy = loanRepository.findById(loanId).get()
@@ -227,8 +189,7 @@ class LoanServiceIntegrationSpec extends AbstractDatabaseSpec {
     @Rollup
     void 'should open no more loans than daily limit when same client requests them in parallel'() {
         given:
-            clock.instant() >> (today).toInstant()
-            clock.zone >> (today).zone
+            stopClockAt(today)
             riskCheckerClient.validate(_ as RiskValidationRequest) >> { RiskValidationRequest request ->
                 checkLoanLimit(request)
             }
@@ -248,6 +209,11 @@ class LoanServiceIntegrationSpec extends AbstractDatabaseSpec {
             loanRepository.findAll()*.status.count(OPEN) == LOAN_LIMIT
         where:
             attempt << (1..10)
+    }
+
+    private void stopClockAt(ZonedDateTime time) {
+        clock.instant() >> time.toInstant()
+        clock.zone >> time.zone
     }
 
     private Loan takeLoan() {
@@ -277,7 +243,7 @@ class LoanServiceIntegrationSpec extends AbstractDatabaseSpec {
         RiskValidationResponse.passed()
     }
 
-    private Loan saveLoan(Client loanClient, Status loanStatus, ZonedDateTime createdAt = noon) {
+    private Loan saveLoan(Client loanClient, Status loanStatus, ZonedDateTime createdAt = NOON) {
         Loan saved = loanRepository.save(new Loan().tap {
             amount = 10.00
             interestRate = 10.00

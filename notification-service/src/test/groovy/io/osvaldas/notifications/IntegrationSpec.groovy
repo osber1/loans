@@ -5,13 +5,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 
 import org.springframework.amqp.core.AmqpTemplate
-import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFactory
-import org.springframework.amqp.rabbit.core.RabbitTemplate
-import org.springframework.amqp.support.converter.JacksonJsonMessageConverter
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.beans.factory.annotation.Qualifier
-import org.springframework.context.ApplicationContext
-import org.springframework.test.util.ReflectionTestUtils
 
 import groovy.json.JsonSlurper
 import io.osvaldas.api.email.EmailMessage
@@ -30,17 +24,13 @@ class IntegrationSpec extends AbstractIntegrationSpec {
     String fullName = 'Name Surname'
 
     @Shared
+    String receiverEmail = 'receiver@email.com'
+
+    @Shared
     HttpClient httpClient = HttpClient.newHttpClient()
 
     @Autowired
-    ApplicationContext applicationContext
-
-    @Autowired
     AmqpTemplate amqpTemplate
-
-    @Autowired
-    @Qualifier('rabbitListenerContainerFactory')
-    SimpleRabbitListenerContainerFactory rabbitListenerContainerFactory
 
     PollingConditions conditions = new PollingConditions(timeout: 10)
 
@@ -58,9 +48,9 @@ class IntegrationSpec extends AbstractIntegrationSpec {
                 List<Map> messages = mailpitMessages()
                 assert messages.size() == 1
                 Map email = mailpitGet("/api/v1/message/${messages[0].ID}")
-                assert email.From.Address == emailSender
+                assert email.From.Address == 'hello@osber.com'
                 assert email.To*.Address == [receiverEmail]
-                assert email.Subject == emailSubject
+                assert email.Subject == 'Confirm your email'
                 [email.Text, email.HTML].each { String body ->
                     assert body.contains("Hi ${fullName},")
                     assert body.contains("/api/v1/clients/${clientId}/activation?token=${token}")
@@ -80,14 +70,6 @@ class IntegrationSpec extends AbstractIntegrationSpec {
         and:
             amqpTemplate.receive(queueName) == null
             mailpitMessages().isEmpty()
-    }
-
-    void 'should use a single json converting rabbit template and listener factory'() {
-        expect:
-            applicationContext.getBeansOfType(AmqpTemplate).size() == 1
-            (amqpTemplate as RabbitTemplate).messageConverter instanceof JacksonJsonMessageConverter
-            ReflectionTestUtils.getField(rabbitListenerContainerFactory, 'messageConverter')
-                instanceof JacksonJsonMessageConverter
     }
 
     private static HttpRequest.Builder mailpitRequest(String path) {

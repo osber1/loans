@@ -17,7 +17,6 @@ import java.time.ZonedDateTime
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.cache.Cache
 import org.springframework.data.redis.core.StringRedisTemplate
-import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.mock.web.MockHttpServletResponse
 
 import com.github.tomakehurst.wiremock.client.WireMock
@@ -55,9 +54,6 @@ class LoanResponseCacheSpec extends AbstractControllerSpec {
 
     @Autowired
     StringRedisTemplate redisTemplate
-
-    @Autowired
-    JdbcTemplate jdbcTemplate
 
     @Autowired
     LoanService loanService
@@ -102,34 +98,16 @@ class LoanResponseCacheSpec extends AbstractControllerSpec {
     void 'should serve loan from redis cache on repeated request'() {
         given:
             Loan loan = buildLoanWithoutId(100.00)
-            [firstPostpone, secondPostpone].each { postpone ->
-                postpone.id = 0
-                postpone.loan = loan
-                loan.addLoanPostpone(postpone)
-            }
+            2.times { loan.postponeLoan(7, 1.5) }
             Loan savedLoan = loanRepository.save(loan)
         when:
-            MockHttpServletResponse firstResponse = getLoan(savedLoan.id)
-        then:
-            firstResponse.status == OK.value()
-            redisTemplate.hasKey("${CACHE_NAME}::${savedLoan.id}".toString())
-        when:
+            LoanResponse firstResponse = requestLoan(savedLoan.id)
             loanRepository.deleteAll()
-        and:
-            MockHttpServletResponse cachedResponse = getLoan(savedLoan.id)
         then:
-            cachedResponse.status == OK.value()
-            objectMapper.readValue(cachedResponse.contentAsString, LoanResponse) ==
-                objectMapper.readValue(firstResponse.contentAsString, LoanResponse)
+            redisTemplate.hasKey("${CACHE_NAME}::${savedLoan.id}".toString())
+            requestLoan(savedLoan.id) == firstResponse
         and:
-            with(objectMapper.readValue(cachedResponse.contentAsString, LoanResponse)) {
-                id() == savedLoan.id
-                amount() == 100.00
-                loanPostpones().size() == 2
-                loanPostpones()*.interestRate() as Set == [15.00, 22.50] as Set
-            }
-        cleanup:
-            jdbcTemplate.execute('ALTER SEQUENCE postpone_seq RESTART WITH 1')
+            firstResponse.loanPostpones()*.interestRate() as Set == [15.00, 22.50] as Set
     }
 
     void 'should show new postpone after cached loan is postponed'() {
@@ -151,33 +129,20 @@ class LoanResponseCacheSpec extends AbstractControllerSpec {
             }
     }
 
-    void 'should show opened loan after cached loan passes validation'() {
+    void 'should show #status loan after the cached loan is evaluated'() {
         given:
             Loan savedLoan = saveClientLoan(NOT_EVALUATED)
-            stubRiskValidation(VALIDATION_PASSED)
+            stubRiskValidation(validation)
         when:
             LoanResponse cachedLoan = requestLoan(savedLoan.id)
+            evaluate(savedLoan)
         then:
             cachedLoan.status() == NOT_EVALUATED
-        when:
-            loanService.validate(savedLoan, CLIENT_ID)
-        then:
-            requestLoan(savedLoan.id).status() == OPEN
-    }
-
-    void 'should show rejected loan after cached loan fails validation'() {
-        given:
-            Loan savedLoan = saveClientLoan(NOT_EVALUATED)
-            stubRiskValidation(VALIDATION_FAILED)
-        when:
-            LoanResponse cachedLoan = requestLoan(savedLoan.id)
-        then:
-            cachedLoan.status() == NOT_EVALUATED
-        when:
-            loanService.validate(savedLoan, CLIENT_ID)
-        then:
-            thrown(ValidationRuleException)
-            requestLoan(savedLoan.id).status() == REJECTED
+            requestLoan(savedLoan.id).status() == status
+        where:
+            validation        || status
+            VALIDATION_PASSED || OPEN
+            VALIDATION_FAILED || REJECTED
     }
 
     void 'should keep other client loan cached when a new loan is taken'() {
@@ -216,14 +181,18 @@ class LoanResponseCacheSpec extends AbstractControllerSpec {
             .willReturn(okJson(objectMapper.writeValueAsString(response))))
     }
 
-    private LoanResponse requestLoan(long loanId) {
-        objectMapper.readValue(getLoan(loanId).contentAsString, LoanResponse)
+    private void evaluate(Loan loan) {
+        try {
+            loanService.validate(loan, CLIENT_ID)
+        } catch (ValidationRuleException ignored) {
+            // The loan is saved as rejected before the exception is thrown
+        }
     }
 
-    private MockHttpServletResponse getLoan(long loanId) {
-        mockMvc.perform(get('/api/v1/loans/{loanId}', loanId)
-            .contentType(APPLICATION_JSON))
-            .andReturn().response
+    private LoanResponse requestLoan(long loanId) {
+        MockHttpServletResponse response = mockMvc.perform(get('/api/v1/loans/{loanId}', loanId)).andReturn().response
+        assert response.status == OK.value()
+        objectMapper.readValue(response.contentAsString, LoanResponse)
     }
 
 }

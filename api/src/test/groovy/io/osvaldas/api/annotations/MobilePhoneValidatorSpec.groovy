@@ -13,13 +13,14 @@ class MobilePhoneValidatorSpec extends Specification {
         expect:
             validator.isValid(phoneNumber, Stub(ConstraintValidatorContext)) == result
         where:
-            phoneNumber   || result
-            null          || false
-            ''            || false
-            'phoneNumber' || false
-            '11111111111' || false
-            '3701111111'  || false
-            '37011111111' || true
+            phoneNumber    || result
+            null           || false
+            ''             || false
+            'phoneNumber'  || false
+            '11111111111'  || false
+            '3701111111'   || false
+            '370111111111' || false
+            '37011111111'  || true
     }
 
 }

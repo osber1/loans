@@ -4,7 +4,6 @@ import static io.osvaldas.api.clients.Status.ACTIVE
 import static io.osvaldas.api.clients.Status.REGISTERED
 import static io.osvaldas.api.loans.Status.OPEN
 
-import java.time.ZoneId
 import java.time.ZonedDateTime
 
 import io.osvaldas.api.clients.Status
@@ -17,7 +16,7 @@ abstract class AbstractSpec extends Specification {
 
     static final int LOAN_TERM_IN_MONTHS = 12
 
-    static final ZonedDateTime DATE = generateDate()
+    static final ZonedDateTime DATE = ZonedDateTime.parse('2020-01-05T10:00:00Z[UTC]')
 
     static final String CLIENT_ID = 'clientId'
 
@@ -39,9 +38,6 @@ abstract class AbstractSpec extends Specification {
 
     static final String LOAN_NOT_FOUND = 'Loan with id %s does not exist.'
 
-    static final String RISK_TOO_HIGH = 'Risk is too high, because you are trying ' +
-        'to get loan between 00:00 and 6:00 and you want to borrow the max amount!'
-
     static final String AMOUNT_EXCEEDS = 'The amount you are trying to borrow exceeds the max amount!'
 
     static final String LOAN_LIMIT_EXCEEDS = 'Too many loans taken in a single day.'
@@ -52,31 +48,13 @@ abstract class AbstractSpec extends Specification {
 
     LoanPostpone firstPostpone = buildPostpone(1, 15.00, DATE.plusMonths(LOAN_TERM_IN_MONTHS).plusWeeks(1))
 
-    LoanPostpone secondPostpone = buildPostpone(2, 22.50, DATE.plusMonths(LOAN_TERM_IN_MONTHS).plusWeeks(2))
-
     Loan loan = buildLoan(100.0)
 
     Client registeredClientWithoutId = buildClient('', [] as Set, REGISTERED)
 
     Client registeredClientWithId = buildClient(CLIENT_ID, [] as Set, REGISTERED)
 
-    Client registeredClientWithLoan = buildClient(CLIENT_ID, [loan] as Set, REGISTERED)
-
     Client activeClientWithId = buildClient(CLIENT_ID, [] as Set, ACTIVE)
-
-    Client activeClientWithLoan = buildClient(CLIENT_ID, [loan] as Set, ACTIVE)
-
-    static ZonedDateTime generateDate() {
-        ZonedDateTime.of(
-            2020,
-            1,
-            5,
-            10,
-            0,
-            0,
-            0,
-            ZoneId.of('UTC'))
-    }
 
     LoanPostpone buildPostpone(long loanId, BigDecimal newRate, ZonedDateTime newDate) {
         new LoanPostpone().tap {
@@ -87,13 +65,8 @@ abstract class AbstractSpec extends Specification {
     }
 
     Loan buildLoan(BigDecimal loanAmount, io.osvaldas.api.loans.Status loanStatus = OPEN) {
-        new Loan().tap {
+        buildLoanWithoutId(loanAmount, loanStatus).tap {
             id = LOAN_ID
-            amount = loanAmount
-            status = loanStatus
-            termInMonths = LOAN_TERM_IN_MONTHS
-            interestRate = 10.0
-            returnDate = DATE.plusMonths(LOAN_TERM_IN_MONTHS)
         }
     }
 

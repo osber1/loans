@@ -11,7 +11,6 @@ import io.osvaldas.backoffice.AbstractSpec
 import io.osvaldas.backoffice.domain.loans.LoanService
 import io.osvaldas.backoffice.domain.loans.RiskCheckerUnavailableException
 import io.osvaldas.backoffice.repositories.entities.Loan
-import spock.lang.Shared
 import spock.lang.Subject
 
 class LoansTasksSchedulerSpec extends AbstractSpec {
@@ -20,51 +19,29 @@ class LoansTasksSchedulerSpec extends AbstractSpec {
 
     static final int BATCH_SIZE = 2
 
-    @Shared
-    Loan loan = buildLoan(100.0).tap {
-        it.client = buildClient(CLIENT_ID, [it] as Set, ACTIVE)
-    }
-
     LoanService loanService = Mock()
 
     @Subject
     LoansTasksScheduler scheduler = new LoansTasksScheduler(loanService, MIN_AGE, BATCH_SIZE)
 
-    void 'should evaluate #invocations times when there are #result.size() loans'() {
+    void 'should continue evaluating remaining loans when a loan is rejected or fails'() {
         given:
-            loanService.getLoansByStatusOlderThan(NOT_EVALUATED, MIN_AGE, 0, BATCH_SIZE) >> result
-            loanService.getLoansByStatusOlderThan(NOT_EVALUATED, MIN_AGE, loan.id, BATCH_SIZE) >> []
-        when:
-            scheduler.evaluateNotEvaluatedLoans()
-        then:
-            invocations * loanService.validate(loan, loan.client.id)
-        where:
-            result || invocations
-            [loan] || 1
-            []     || 0
-    }
-
-    void 'should continue evaluating remaining loans when a loan fails with #exception.class.simpleName'() {
-        given:
-            Loan failingLoan = buildLoanWithClient(1)
-            Loan secondLoan = buildLoanWithClient(2)
+            Loan rejectedLoan = buildLoanWithClient(1)
+            Loan failingLoan = buildLoanWithClient(2)
             Loan thirdLoan = buildLoanWithClient(3)
-            loanService.getLoansByStatusOlderThan(NOT_EVALUATED, MIN_AGE, 0, BATCH_SIZE) >> [failingLoan, secondLoan]
+            loanService.getLoansByStatusOlderThan(NOT_EVALUATED, MIN_AGE, 0, BATCH_SIZE) >> [rejectedLoan, failingLoan]
             loanService.getLoansByStatusOlderThan(NOT_EVALUATED, MIN_AGE, 2, BATCH_SIZE) >> [thirdLoan]
             loanService.getLoansByStatusOlderThan(NOT_EVALUATED, MIN_AGE, 3, BATCH_SIZE) >> []
         when:
             scheduler.evaluateNotEvaluatedLoans()
         then:
-            1 * loanService.validate(failingLoan, CLIENT_ID) >> { throw exception }
-            1 * loanService.validate(secondLoan, CLIENT_ID) >> { throw new IllegalStateException('unavailable') }
+            1 * loanService.validate(rejectedLoan, CLIENT_ID) >> {
+                throw new ValidationRuleException(RiskRejectionReason.LOAN_LIMIT_EXCEEDS, LOAN_LIMIT_EXCEEDS)
+            }
+            1 * loanService.validate(failingLoan, CLIENT_ID) >> { throw new IllegalStateException('boom') }
             1 * loanService.validate(thirdLoan, CLIENT_ID)
         and:
             noExceptionThrown()
-        where:
-            exception << [
-                new ValidationRuleException(RiskRejectionReason.LOAN_LIMIT_EXCEEDS, LOAN_LIMIT_EXCEEDS),
-                new IllegalStateException('boom'),
-            ]
     }
 
     void 'should fetch loans in batches after the last evaluated loan until there are no more'() {

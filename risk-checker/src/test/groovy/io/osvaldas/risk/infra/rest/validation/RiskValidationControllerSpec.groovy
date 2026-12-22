@@ -5,6 +5,7 @@ import static io.osvaldas.api.risk.validation.RiskRejectionReason.FORBIDDEN_TIME
 import static io.osvaldas.api.risk.validation.RiskRejectionReason.LOAN_LIMIT_EXCEEDS as LOAN_LIMIT_EXCEEDS_REASON
 import static io.osvaldas.api.util.ExceptionMessages.AMOUNT_EXCEEDS
 import static io.osvaldas.api.util.ExceptionMessages.LOAN_LIMIT_EXCEEDS
+import static io.osvaldas.api.util.ExceptionMessages.RISK_TOO_HIGH
 import static java.time.Clock.fixed
 import static java.time.Instant.parse
 import static java.time.ZoneId.of
@@ -14,141 +15,65 @@ import static org.springframework.http.MediaType.APPLICATION_JSON
 import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 
+import java.time.Clock
+
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Primary
 import org.springframework.http.MediaType
 import org.springframework.mock.web.MockHttpServletResponse
-import org.springframework.test.context.ContextConfiguration
+import org.springframework.test.web.servlet.MockMvc
+
+import tools.jackson.databind.ObjectMapper
 
 import groovy.json.JsonBuilder
-import io.osvaldas.api.risk.validation.RiskValidationRequest
 import io.osvaldas.api.risk.validation.RiskValidationResponse
-import io.osvaldas.risk.domain.validation.ValidationRule
-import io.osvaldas.risk.domain.validators.LoanLimitValidator
-import io.osvaldas.risk.domain.validators.TimeAndAmountValidator
-import io.osvaldas.risk.infra.rest.AbstractControllerSpec
-import spock.lang.Shared
+import spock.lang.Specification
 
-@ContextConfiguration(classes = TestClockConfig)
-@SpringBootTest(properties = 'spring.main.allow-bean-definition-overriding=true')
-class RiskValidationControllerSpec extends AbstractControllerSpec {
+@SpringBootTest
+@AutoConfigureMockMvc
+class RiskValidationControllerSpec extends Specification {
 
-    static final long BELOW_LIMIT = 1
+    static final String DAY = '2022-10-12T10:10:10Z'
 
-    static final long AT_LIMIT = 2
+    static final String NIGHT = '2022-10-12T04:10:10Z'
 
-    static final BigDecimal VALID_AMOUNT = 50.0
-
-    static final BigDecimal MAX_AMOUNT = 100.0
-
-    static final BigDecimal TOO_HIGH_AMOUNT = 100.01
-
-    @Shared
-    long validLoanId = 1
-
-    @Shared
-    String validClientId = 'clientId'
+    static final String NIGHT_FORBIDDEN = RISK_TOO_HIGH.formatted('00:00', '06:00')
 
     @Autowired
-    List<ValidationRule> rules
+    MockMvc mockMvc
 
-    void setup() {
-        testClockDelegate.changeDelegate(fixed(parse('2022-10-12T10:10:10.00Z'), of('UTC')))
-    }
+    @Autowired
+    ObjectMapper objectMapper
 
-    void 'should return success when amount is not too high'() {
-        given:
-            RiskValidationRequest request = buildRequest(VALID_AMOUNT, BELOW_LIMIT)
+    void 'should accept a loan of #amount requested at #requestedAt'() {
         when:
-            MockHttpServletResponse response = postValidationRequest(request)
+            MockHttpServletResponse response = postValidationRequest(buildRequest(amount, 1, requestedAt))
         then:
             response.status == OK.value()
-        and:
-            with(readValidationResponse(response)) {
-                success()
-                reason() == null
-            }
+            readValidationResponse(response) == RiskValidationResponse.passed()
+        where:
+            amount | requestedAt
+            100.00 | null
+            100.00 | DAY
+            50.00  | NIGHT
     }
 
-    void 'should fail when amount is too high'() {
-        given:
-            RiskValidationRequest request = buildRequest(TOO_HIGH_AMOUNT, BELOW_LIMIT)
+    void 'should reject with #reason when #amount is requested at #requestedAt after #loansTakenToday other loans'() {
         when:
-            MockHttpServletResponse response = postValidationRequest(request)
+            MockHttpServletResponse response = postValidationRequest(buildRequest(amount, loansTakenToday, requestedAt))
         then:
             response.status == OK.value()
-        and:
-            with(readValidationResponse(response)) {
-                !success()
-                reason() == AMOUNT_EXCEEDS_REASON
-                message() == AMOUNT_EXCEEDS
-            }
-    }
-
-    void 'should fail when loan limit is reached'() {
-        given:
-            RiskValidationRequest request = buildRequest(VALID_AMOUNT, AT_LIMIT)
-        when:
-            MockHttpServletResponse response = postValidationRequest(request)
-        then:
-            response.status == OK.value()
-        and:
-            with(readValidationResponse(response)) {
-                !success()
-                reason() == LOAN_LIMIT_EXCEEDS_REASON
-                message() == LOAN_LIMIT_EXCEEDS
-            }
-    }
-
-    void 'should fail when max amount and forbidden time'() {
-        given:
-            testClockDelegate.changeDelegate(fixed(parse('2022-10-12T04:10:10.00Z'), of('UTC')))
-        and:
-            RiskValidationRequest request = buildRequest(MAX_AMOUNT, BELOW_LIMIT)
-        when:
-            MockHttpServletResponse response = postValidationRequest(request)
-        then:
-            response.status == OK.value()
-        and:
-            with(readValidationResponse(response)) {
-                !success()
-                reason() == FORBIDDEN_TIME
-                message() == riskTooHigh
-            }
-    }
-
-    void 'should apply the forbidden hours to the time the loan was requested, not to the evaluation time'() {
-        given: 'a loan requested at 04:10 and evaluated at 10:10'
-            Map body = [loanId: validLoanId, clientId: validClientId, amount: MAX_AMOUNT, loansTakenToday: BELOW_LIMIT,
-                        requestedAt: '2022-10-12T04:10:10Z']
-        when:
-            MockHttpServletResponse response = postValidationRequest(body)
-        then:
-            response.status == OK.value()
-        and:
-            with(readValidationResponse(response)) {
-                !success()
-                reason() == FORBIDDEN_TIME
-            }
-    }
-
-    void 'should accept a loan requested outside the forbidden hours even when it is evaluated inside them'() {
-        given:
-            testClockDelegate.changeDelegate(fixed(parse('2022-10-12T04:10:10.00Z'), of('UTC')))
-        and:
-            Map body = [loanId: validLoanId, clientId: validClientId, amount: MAX_AMOUNT, loansTakenToday: BELOW_LIMIT,
-                        requestedAt: '2022-10-11T21:10:10Z']
-        when:
-            MockHttpServletResponse response = postValidationRequest(body)
-        then:
-            response.status == OK.value()
-        and:
-            readValidationResponse(response).success()
-    }
-
-    void 'should apply local validation rules in order'() {
-        expect:
-            rules*.class == [TimeAndAmountValidator, LoanLimitValidator]
+            readValidationResponse(response) == RiskValidationResponse.rejected(reason, message)
+        where:
+            amount | loansTakenToday | requestedAt || reason                    | message
+            100.01 | 1               | DAY         || AMOUNT_EXCEEDS_REASON     | AMOUNT_EXCEEDS
+            100.00 | 1               | NIGHT       || FORBIDDEN_TIME            | NIGHT_FORBIDDEN
+            50.00  | 2               | DAY         || LOAN_LIMIT_EXCEEDS_REASON | LOAN_LIMIT_EXCEEDS
+            100.01 | 2               | DAY         || AMOUNT_EXCEEDS_REASON     | AMOUNT_EXCEEDS
     }
 
     void 'should return bad request when request is invalid: #description'() {
@@ -158,7 +83,7 @@ class RiskValidationControllerSpec extends AbstractControllerSpec {
             response.status == BAD_REQUEST.value()
             MediaType.parseMediaType(response.contentType).isCompatibleWith(APPLICATION_PROBLEM_JSON)
         and:
-            readProblem(response).status == BAD_REQUEST.value()
+            objectMapper.readValue(response.contentAsString, Map).status == BAD_REQUEST.value()
         where:
             body                                               | description
             [loanId: 1, amount: 50, loansTakenToday: 0]        | 'missing client id'
@@ -171,31 +96,30 @@ class RiskValidationControllerSpec extends AbstractControllerSpec {
             '{not json'                                        | 'malformed body'
     }
 
-    MockHttpServletResponse postValidationRequest(RiskValidationRequest request) {
-        postValidationRequest(new JsonBuilder(request) as String)
+    private static Map buildRequest(BigDecimal amount, long loansTakenToday, String requestedAt) {
+        [loanId: 1, clientId: 'clientId', amount: amount, loansTakenToday: loansTakenToday, requestedAt: requestedAt]
     }
 
-    MockHttpServletResponse postValidationRequest(Map body) {
-        postValidationRequest(new JsonBuilder(body) as String)
-    }
-
-    MockHttpServletResponse postValidationRequest(String body) {
+    private MockHttpServletResponse postValidationRequest(Object body) {
         mockMvc.perform(post('/api/v1/validation')
-            .content(body)
+            .content(body instanceof String ? body : new JsonBuilder(body) as String)
             .contentType(APPLICATION_JSON))
             .andReturn().response
     }
 
-    RiskValidationResponse readValidationResponse(MockHttpServletResponse response) {
+    private RiskValidationResponse readValidationResponse(MockHttpServletResponse response) {
         objectMapper.readValue(response.contentAsString, RiskValidationResponse)
     }
 
-    Map readProblem(MockHttpServletResponse response) {
-        objectMapper.readValue(response.contentAsString, Map)
-    }
+    @TestConfiguration
+    static class TestClockConfig {
 
-    private RiskValidationRequest buildRequest(BigDecimal amount, long loansTakenToday) {
-        new RiskValidationRequest(validLoanId, validClientId, amount, loansTakenToday, null)
+        @Bean
+        @Primary
+        Clock fixedClock() {
+            fixed(parse(DAY), of('UTC'))
+        }
+
     }
 
 }

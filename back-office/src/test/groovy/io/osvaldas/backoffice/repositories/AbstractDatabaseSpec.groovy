@@ -4,7 +4,6 @@ import static io.osvaldas.api.clients.Status.ACTIVE
 import static io.osvaldas.api.loans.Status.OPEN
 import static org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase.Replace.NONE
 
-import java.time.ZoneId
 import java.time.ZonedDateTime
 
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest
@@ -33,9 +32,7 @@ abstract class AbstractDatabaseSpec extends Specification {
     @ServiceConnection
     static GenericContainer postgreSQLContainer = SharedPostgres.INSTANCE
 
-    static final ZonedDateTime DATE = generateDate(2022)
-
-    static final ZonedDateTime FUTURE_DATE = generateDate(2111)
+    static final ZonedDateTime DATE = ZonedDateTime.parse('2022-01-05T10:00:00Z')
 
     static final String INVALID_CLIENT_ID = 'invalidClientId'
 
@@ -45,23 +42,9 @@ abstract class AbstractDatabaseSpec extends Specification {
 
     static final String INVALID_PERSONAL_CODE = '12345678910'
 
-    static final int INVALID_LOAN_ID = 4758758
-
     Client client = createClient()
 
     Loan loan = createLoan()
-
-    static ZonedDateTime generateDate(int year) {
-        ZonedDateTime.of(
-            year,
-            1,
-            5,
-            10,
-            0,
-            0,
-            0,
-            ZoneId.of('UTC'))
-    }
 
     private static Loan createLoan() {
         new Loan().tap {
