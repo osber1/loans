@@ -30,7 +30,7 @@ abstract class AbstractIntegrationSpec extends AbstractEmailSpec {
     static String deadLetterQueueName = 'notification.dlq'
 
     @ServiceConnection
-    static RabbitMQContainer rabbitMQContainer = new RabbitMQContainer('rabbitmq:4.3.6-management-alpine')
+    static RabbitMQContainer rabbitMQContainer = new RabbitMQContainer('rabbitmq:4.4.2-management-alpine')
 
     static GenericContainer mailhogContainer = new GenericContainer<>('mailhog/mailhog:v1.0.1')
         .withExposedPorts(MAILHOG_SMTP_PORT, MAILHOG_API_PORT)
