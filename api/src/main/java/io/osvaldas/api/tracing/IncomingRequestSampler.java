@@ -13,7 +13,6 @@ public class IncomingRequestSampler implements Sampler {
 
     private final Sampler serverSpans = Sampler.parentBased(Sampler.alwaysOn());
 
-    // Scheduler runs, queue polls and the like would each start a trace of their own
     private final Sampler otherSpans = Sampler.parentBased(Sampler.alwaysOff());
 
     @Override
