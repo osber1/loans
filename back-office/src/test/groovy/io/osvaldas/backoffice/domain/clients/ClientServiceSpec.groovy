@@ -6,6 +6,7 @@ import static io.osvaldas.api.clients.Status.REGISTERED
 import static io.osvaldas.api.util.ExceptionMessages.ACTIVATION_LINK_INVALID
 import static java.util.Optional.empty
 import static java.util.Optional.of
+import static org.springframework.http.HttpStatus.BAD_REQUEST
 
 import java.time.Clock
 import java.time.Duration
@@ -20,6 +21,7 @@ import org.springframework.data.jpa.domain.Specification
 import org.springframework.orm.ObjectOptimisticLockingFailureException
 
 import io.osvaldas.api.email.EmailMessage
+import io.osvaldas.api.exceptions.ApiRequestException
 import io.osvaldas.api.exceptions.BadRequestException
 import io.osvaldas.api.exceptions.NotFoundException
 import io.osvaldas.backoffice.AbstractSpec
@@ -115,7 +117,8 @@ class ClientServiceSpec extends AbstractSpec {
         then:
             1 * clientRepository.findById(CLIENT_ID) >> of(client)
         and:
-            BadRequestException e = thrown()
+            ApiRequestException e = thrown()
+            e.httpStatus == BAD_REQUEST
             e.message == ACTIVATION_LINK_INVALID
             client.status == clientStatus
         where:
@@ -146,7 +149,8 @@ class ClientServiceSpec extends AbstractSpec {
         then:
             1 * clientRepository.findById(CLIENT_ID) >> of(clientWithActivationToken(TOKEN, DATE.minusSeconds(1)))
         and:
-            BadRequestException e = thrown()
+            ApiRequestException e = thrown()
+            e.httpStatus == BAD_REQUEST
             e.message == ACTIVATION_LINK_INVALID
             e.class == exceptionType
         where:
