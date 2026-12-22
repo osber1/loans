@@ -25,6 +25,8 @@ See [README.md](README.md) for the modules, startup and CI. The deployment setup
   `AbstractIntegrationSpec` in `notification-service` repeats them.
 * Emails go through the outbox (`NotificationOutboxService`), so a message is saved together with the client and sent afterwards.
 * Test images (`SharedPostgres`, `AbstractIntegrationSpec`) should match the versions in `loans-infra`.
+* Only incoming HTTP requests start a trace, and actuator requests none. This is set in `RequestTracingAutoConfiguration`
+  in `api`.
 * Settings for Docker and Kubernetes are in the `docker` and `k8s` profiles.
 
 ## Conventions
