@@ -86,6 +86,10 @@ subprojects {
             implementation(
                 libs.spring.boot.starter.bootstrap
             )
+            implementation(libs.spring.boot.starter.opentelemetry) {
+                // Prometheus collects the metrics; this registry would push them to localhost:4318 by default
+                exclude group: 'io.micrometer', module: 'micrometer-registry-otlp'
+            }
         }
 
         tasks.named('bootBuildImage') {
