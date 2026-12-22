@@ -128,6 +128,33 @@ class ClientServiceSpec extends AbstractSpec {
             'client is active'      | TOKEN       | DATE.plusDays(1)   | ACTIVE
     }
 
+    void 'should accept a valid activation link without changing the client'() {
+        given:
+            Client client = clientWithActivationToken(TOKEN, DATE.plusDays(1))
+        when:
+            clientService.checkActivationLink(CLIENT_ID, TOKEN)
+        then:
+            1 * clientRepository.findById(CLIENT_ID) >> of(client)
+        and:
+            client.status == REGISTERED
+            client.activationTokenHash == ActivationTokens.hash(TOKEN)
+    }
+
+    void 'should report an expired link only when the token matches'() {
+        when:
+            clientService.checkActivationLink(CLIENT_ID, token)
+        then:
+            1 * clientRepository.findById(CLIENT_ID) >> of(clientWithActivationToken(TOKEN, DATE.minusSeconds(1)))
+        and:
+            BadRequestException e = thrown()
+            e.message == ACTIVATION_LINK_INVALID
+            e.class == exceptionType
+        where:
+            token   || exceptionType
+            TOKEN   || ActivationLinkExpiredException
+            'other' || BadRequestException
+    }
+
     void 'should not activate client that has no activation token'() {
         when:
             clientService.activateClient(CLIENT_ID, TOKEN)

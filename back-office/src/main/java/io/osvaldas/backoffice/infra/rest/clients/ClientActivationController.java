@@ -23,6 +23,7 @@ public class ClientActivationController {
 
     @GetMapping(value = "clients/{id}/activation", produces = TEXT_HTML_VALUE)
     public String confirmActivation(@PathVariable String id, @RequestParam String token) {
+        service.checkActivationLink(id, token);
         return CONFIRMATION_PAGE;
     }
 

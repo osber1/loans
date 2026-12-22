@@ -101,23 +101,31 @@ public class ClientService {
         changeClientStatus(id, DELETED);
     }
 
+    @Transactional(readOnly = true)
+    public void checkActivationLink(String id, String token) {
+        requireValidActivationLink(findClient(id), token);
+    }
+
     @Transactional
     public void activateClient(String id, String token) {
         Client client = findClient(id);
-        if (!canBeActivatedWith(client, token)) {
-            throw new BadRequestException(ACTIVATION_LINK_INVALID);
-        }
+        requireValidActivationLink(client, token);
         log.info("Activating client: {}", id);
         client.setStatus(ACTIVE);
         client.setActivationTokenHash(null);
         client.setActivationTokenExpiresAt(null);
     }
 
-    private boolean canBeActivatedWith(Client client, String token) {
-        return REGISTERED == client.getStatus()
-            && client.getActivationTokenExpiresAt() != null
-            && client.getActivationTokenExpiresAt().isAfter(ZonedDateTime.now(clock))
-            && ActivationTokens.matches(token, client.getActivationTokenHash());
+    private void requireValidActivationLink(Client client, String token) {
+        ZonedDateTime expiresAt = client.getActivationTokenExpiresAt();
+        if (REGISTERED != client.getStatus()
+            || expiresAt == null
+            || !ActivationTokens.matches(token, client.getActivationTokenHash())) {
+            throw new BadRequestException(ACTIVATION_LINK_INVALID);
+        }
+        if (!expiresAt.isAfter(ZonedDateTime.now(clock))) {
+            throw new ActivationLinkExpiredException();
+        }
     }
 
     private void changeClientStatus(String id, Status status) {
