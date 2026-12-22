@@ -54,6 +54,7 @@ class RequestTracingAutoConfigurationSpec extends Specification {
         expect:
             runner.run { context ->
                 assert context.getBeansOfType(Sampler).values()*.class == [IncomingRequestSampler]
+                assert context.containsBean('actuatorRequestsNotObserved')
             }
     }
 
