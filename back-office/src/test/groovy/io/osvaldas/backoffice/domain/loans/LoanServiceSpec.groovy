@@ -71,6 +71,7 @@ class LoanServiceSpec extends AbstractSpec {
             e.message == 'Rejected.'
         and:
             loan.status == REJECTED
+            loan.rejectionMessage == 'Rejected.'
         where:
             reason << [RiskRejectionReason.AMOUNT_EXCEEDS, null]
     }

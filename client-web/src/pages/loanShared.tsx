@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
-import type { Loan } from '../api'
+import { useEffect, useRef, useState, type RefObject } from 'react'
+import { ApiError, type Loan } from '../api'
 import { ErrorMessages } from '../ErrorMessages'
+import { newRequestKey } from '../requestKey'
 import { Loading } from '../Session'
 
 export const STATUS_TEXT: Record<Loan['status'], string> = {
@@ -63,11 +64,21 @@ export function LoadingOrError({ error, onTryAgain }: { error: unknown; onTryAga
   )
 }
 
+// Any other error leaves open whether an earlier request with the same key has arrived
+const DEFINITE_REFUSALS = [400, 422]
+
 /**
  * Sends one request at a time. After a success it sends nothing more, because the page is about to change.
  * `onSuccess` isn't called when the client has left the page.
+ *
+ * The API does requests with the same key only once. The key stays until a definite answer, because a request without one
+ * may have arrived. A component that can disappear before that gets `keptKey` from one that stays.
  */
-export function useSendOnce<T>(request: () => Promise<T>, onSuccess: (answer: T) => void) {
+export function useSendOnce<T>(
+  request: (key: string) => Promise<T>, onSuccess: (answer: T) => void, keptKey?: RefObject<string | null>,
+) {
+  const ownKey = useRef<string>(null)
+  const keyRef = keptKey ?? ownKey
   const [waiting, setWaiting] = useState(false)
   const [error, setError] = useState<unknown>()
   // State changes only with the next render, too late for a second click right after the first
@@ -87,11 +98,16 @@ export function useSendOnce<T>(request: () => Promise<T>, onSuccess: (answer: T)
     setWaiting(true)
     setError(undefined)
     try {
-      const answer = await request()
+      keyRef.current ??= newRequestKey()
+      const answer = await request(keyRef.current)
+      keyRef.current = null
       if (onPage.current) {
         onSuccess(answer)
       }
     } catch (e) {
+      if (e instanceof ApiError && DEFINITE_REFUSALS.includes(e.status)) {
+        keyRef.current = null
+      }
       sending.current = false
       setWaiting(false)
       setError(e)

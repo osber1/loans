@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { ApiError, loan as loadLoan, postpone, type Loan, type Postpone } from '../api'
 import { ErrorMessages } from '../ErrorMessages'
 import { formatAmount, formatDate } from '../format'
@@ -61,6 +61,7 @@ function Postpones({ loan }: { loan: Loan }) {
 function PostponeLoan({ id, onPostponed }: { id: number; onPostponed: (added: Postpone) => void }) {
   const [step, setStep] = useState<'start' | 'asking' | 'answered'>('start')
   const [announcement, setAnnouncement] = useState('')
+  const keptKey = useRef<string>(null)
 
   function ask() {
     setStep('asking')
@@ -76,19 +77,20 @@ function PostponeLoan({ id, onPostponed }: { id: number; onPostponed: (added: Po
   return (
     <>
       {step === 'asking'
-        ? <Question id={id} onPostponed={showPostponed} onCancel={() => { setStep('answered') }} />
+        ? <Question id={id} keptKey={keptKey} onPostponed={showPostponed} onCancel={() => { setStep('answered') }} />
         : <button className="button" autoFocus={step === 'answered'} onClick={ask}>Postpone</button>}
       <p className="announcement" role="status">{announcement}</p>
     </>
   )
 }
 
-function Question({ id, onPostponed, onCancel }: {
+function Question({ id, keptKey, onPostponed, onCancel }: {
   id: number
+  keptKey: RefObject<string | null>
   onPostponed: (added: Postpone) => void
   onCancel: () => void
 }) {
-  const { waiting, error, send } = useSendOnce(() => postpone(id), onPostponed)
+  const { waiting, error, send } = useSendOnce((key) => postpone(id, key), onPostponed, keptKey)
   const question = useRef<HTMLDivElement>(null)
   const textId = useId()
 

@@ -6,6 +6,7 @@ import static io.osvaldas.api.loans.Status.OPEN;
 import static io.osvaldas.api.loans.Status.REJECTED;
 import static io.osvaldas.api.util.ExceptionMessages.CLIENT_NOT_ACTIVE;
 import static io.osvaldas.api.util.ExceptionMessages.LOAN_NOT_FOUND;
+import static io.osvaldas.api.util.ExceptionMessages.REQUEST_CHANGED;
 import static io.osvaldas.backoffice.infra.configuration.BeansConfig.LOAN_RESPONSE_CACHE;
 import static io.osvaldas.backoffice.repositories.specifications.LoanSpecifications.clientIdIs;
 import static io.osvaldas.backoffice.repositories.specifications.LoanSpecifications.loanCreatedAtOrAfter;
@@ -23,6 +24,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Limit;
@@ -34,6 +36,7 @@ import org.springframework.web.client.ResourceAccessException;
 
 import io.osvaldas.api.exceptions.ClientNotActiveException;
 import io.osvaldas.api.exceptions.NotFoundException;
+import io.osvaldas.api.exceptions.RequestChangedException;
 import io.osvaldas.api.exceptions.ValidationRuleException;
 import io.osvaldas.api.loans.Status;
 import io.osvaldas.api.risk.validation.RiskRejectionReason;
@@ -91,10 +94,13 @@ public class LoanService {
     }
 
     @Transactional
-    public Loan addLoan(Loan loan, String clientId) {
+    public AddedLoan addLoan(Loan loan, String clientId, @Nullable String key) {
         log.info("Adding loan for client: {}", clientId);
         Client client = getActiveClient(clientId);
-        return addLoanToClient(client, loan);
+        return Optional.ofNullable(key)
+            .flatMap(k -> loanRepository.findByClientIdAndIdempotencyKey(clientId, k))
+            .map(firstLoan -> repeatedLoan(firstLoan, loan))
+            .orElseGet(() -> new AddedLoan(addLoanToClient(client, loan, key), false));
     }
 
     public void validate(Loan loan, String clientId) {
@@ -156,9 +162,18 @@ public class LoanService {
         return loanRepository.count(specification);
     }
 
-    private Loan addLoanToClient(Client client, Loan loan) {
+    private static AddedLoan repeatedLoan(Loan firstLoan, Loan loan) {
+        if (firstLoan.getAmount().compareTo(loan.getAmount()) != 0
+            || !firstLoan.getTermInMonths().equals(loan.getTermInMonths())) {
+            throw new RequestChangedException(REQUEST_CHANGED);
+        }
+        return new AddedLoan(firstLoan, true);
+    }
+
+    private Loan addLoanToClient(Client client, Loan loan, @Nullable String key) {
         loan.setInterestAndReturnDate(config.getInterestRate(), ZonedDateTime.now(clock));
         loan.setClient(client);
+        loan.setIdempotencyKey(key);
         Loan savedLoan = loanRepository.save(loan);
         eventPublisher.publishEvent(new LoanRequestedEvent());
         return savedLoan;
@@ -174,6 +189,7 @@ public class LoanService {
     }
 
     private void rejectLoanAndThrow(Loan loan, RiskValidationResponse response) {
+        loan.setRejectionMessage(response.message());
         setStatusAndSave(loan, REJECTED, response.reason());
         throw new ValidationRuleException(response.reason(), response.message());
     }

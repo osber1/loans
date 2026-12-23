@@ -53,6 +53,10 @@ class MeControllerSpec extends AbstractControllerSpec {
 
     static final String OTHER_PERSONAL_CODE = '10987654321'
 
+    static final String KEY_HEADER = 'Idempotency-Key'
+
+    static final String LONGEST_KEY = 'k' * 64
+
     static final long UNKNOWN_LOAN_ID = 5555
 
     static final String CLIENT_ROLE = 'client'
@@ -195,6 +199,59 @@ class MeControllerSpec extends AbstractControllerSpec {
             loanIdsOf(CLIENT_ID) == [ownLoan.id] as Set
     }
 
+    void 'should give one loan for a repeated key and a new one without a key'() {
+        given:
+            stubRiskChecker(okJson(objectMapper.writeValueAsString(RiskValidationResponse.passed())))
+        when:
+            List<MockHttpServletResponse> responses =
+                [takeLoan().header(KEY_HEADER, LONGEST_KEY), takeLoan().header(KEY_HEADER, LONGEST_KEY), takeLoan()]
+                    .collect { send(it) }
+        then:
+            responses*.status == [OK.value()] * 3
+            responses.every { !it.contentAsString.contains(LONGEST_KEY) }
+        and:
+            List<Long> ids = responses.collect { objectMapper.readValue(it.contentAsString, LoanResponse).id() }
+            ids[1] == ids[0]
+            loanIdsOf(CLIENT_ID) == [ownLoan.id, ids[0], ids[2]] as Set
+            loanRepository.findAllById([ids[0], ids[2]])*.idempotencyKey as Set == [LONGEST_KEY, null] as Set
+    }
+
+    void 'should postpone once for a repeated key and again without a key'() {
+        when:
+            List<MockHttpServletResponse> responses = [
+                post(MY_EXTENSIONS, ownLoan.id).header(KEY_HEADER, LONGEST_KEY),
+                post(MY_EXTENSIONS, ownLoan.id).header(KEY_HEADER, LONGEST_KEY),
+                post(MY_EXTENSIONS, ownLoan.id),
+            ].collect { send(it) }
+        then:
+            responses*.status == [OK.value()] * 3
+            responses.every { !it.contentAsString.contains(LONGEST_KEY) }
+        and:
+            responses.collect { objectMapper.readValue(it.contentAsString, LoanPostponeResponse).interestRate() } ==
+                [22.50, 22.50, 33.75]
+    }
+
+    void 'should refuse a key that is #description'() {
+        when:
+            List<MockHttpServletResponse> responses =
+                [takeLoan(), post(MY_EXTENSIONS, ownLoan.id)].collect { send(it.header(KEY_HEADER, key)) }
+        then:
+            responses.every {
+                it.status == BAD_REQUEST.value() &&
+                    it.contentType.startsWith('application/problem+json') &&
+                    objectMapper.readValue(it.contentAsString, Map).detail ==
+                    'The Idempotency-Key header must have 1 to 64 characters and not be blank.'
+            }
+        and:
+            loanIdsOf(CLIENT_ID) == [ownLoan.id] as Set
+            loanRepository.findWithPostponesById(ownLoan.id).get().loanPostpones.size() == 1
+        where:
+            description | key
+            'empty'     | ''
+            'blank'     | ' '
+            'too long'  | 'k' * 65
+    }
+
     void 'should refuse a client that is #clientStatus'() {
         given:
             clientRepository.save(clientRepository.findById(CLIENT_ID).get().tap { status = clientStatus })
@@ -233,9 +290,9 @@ class MeControllerSpec extends AbstractControllerSpec {
                 [path, methods.collectEntries { method, details -> [method, details.parameters*.name ?: []] }]
             } == [
                 (ME)           : [get: []],
-                (MY_LOANS)     : [get: [], post: []],
+                (MY_LOANS)     : [get: [], post: [KEY_HEADER]],
                 (MY_LOAN)      : [get: ['loanId']],
-                (MY_EXTENSIONS): [post: ['loanId']],
+                (MY_EXTENSIONS): [post: ['loanId', KEY_HEADER]],
             ]
     }
 

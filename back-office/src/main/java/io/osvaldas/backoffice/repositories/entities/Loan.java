@@ -9,10 +9,12 @@ import static java.util.Comparator.comparing;
 import java.math.BigDecimal;
 import java.time.ZonedDateTime;
 import java.util.HashSet;
+import java.util.Optional;
 import java.util.Set;
 
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.envers.Audited;
+import org.hibernate.envers.NotAudited;
 
 import io.osvaldas.api.loans.Status;
 import jakarta.persistence.Column;
@@ -56,6 +58,13 @@ public class Loan {
     @Enumerated(STRING)
     private Status status = NOT_EVALUATED;
 
+    @NotAudited
+    @Column(length = 64)
+    private String idempotencyKey;
+
+    @NotAudited
+    private String rejectionMessage;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private ZonedDateTime createdAt;
@@ -78,6 +87,12 @@ public class Loan {
         return getLoanPostpones().stream()
             .max(comparing(LoanPostpone::getReturnDate))
             .orElse(null);
+    }
+
+    public Optional<LoanPostpone> findLoanPostpone(String key) {
+        return getLoanPostpones().stream()
+            .filter(postpone -> key.equals(postpone.getIdempotencyKey()))
+            .findFirst();
     }
 
     public void setInterestAndReturnDate(BigDecimal interestRate, ZonedDateTime currentDateTime) {

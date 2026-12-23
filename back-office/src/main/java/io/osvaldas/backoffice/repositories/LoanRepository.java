@@ -30,6 +30,9 @@ public interface LoanRepository extends JpaRepository<Loan, Long>, JpaSpecificat
     @EntityGraph(attributePaths = "loanPostpones")
     List<Loan> findAllWithPostponesByClientId(String clientId);
 
+    @EntityGraph(attributePaths = "loanPostpones")
+    Optional<Loan> findByClientIdAndIdempotencyKey(String clientId, String key);
+
     @EntityGraph(attributePaths = "client")
     @Query("""
         SELECT l FROM Loan l

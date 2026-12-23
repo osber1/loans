@@ -7,7 +7,9 @@ import java.math.BigDecimal;
 import java.time.ZonedDateTime;
 
 import org.hibernate.envers.Audited;
+import org.hibernate.envers.NotAudited;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -34,6 +36,10 @@ public class LoanPostpone {
     private ZonedDateTime returnDate;
 
     private BigDecimal interestRate;
+
+    @NotAudited
+    @Column(length = 64)
+    private String idempotencyKey;
 
     @JoinColumn(name = "loan_id")
     @ManyToOne(fetch = LAZY)
