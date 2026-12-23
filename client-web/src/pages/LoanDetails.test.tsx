@@ -1,7 +1,7 @@
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Loan } from '../api'
-import { json } from '../testing'
+import { json, requestKey, unreachable } from '../testing'
 import { laterAnswer, LOANS, newLoan, REFUSED, renderAt, UNCHECKED } from './loanTesting'
 
 const LOAN = `${LOANS}/7`
@@ -179,4 +179,47 @@ test('a late answer does not show on the page of another loan', async () => {
   await act(async () => { give(json(200, newLoan())); await answer() })
 
   expect(await details()).toMatchObject({ Amount: '80.00' })
+})
+
+async function postponeAndSeeError(text: string) {
+  fireEvent.click(button('Postpone'))
+  await waitFor(() => {
+    expect(button('Postpone').disabled).toBe(false)
+    expect(screen.getByRole('alert').textContent).toBe(text)
+  })
+}
+
+test('keeps the key of a postpone until there is a definite answer, also after "Cancel"', async () => {
+  const answers = [unreachable, () => json(503, {}), () => json(200, FIRST), () => json(200, SECOND)]
+  const { posts } = show(newLoan(), () => answers.shift()!())
+  await askToPostpone()
+  await postponeAndSeeError('Try again later.')
+  await postponeAndSeeError('Try again later.')
+
+  fireEvent.click(button('Cancel'))
+  await askToPostpone()
+  expect(screen.queryByRole('alert')).toBeNull()
+  fireEvent.click(button('Postpone'))
+  await screen.findByText(/^Postponed\. .* 15 %/)
+  await askToPostpone()
+  fireEvent.click(button('Postpone'))
+  await screen.findByText(/^Postponed\. .* 22\.5 %/)
+
+  const keys = posts(EXTENSIONS).map(requestKey)
+  expect(keys[0]).toMatch(/^[0-9a-f]{32}$/)
+  expect(keys.slice(0, 3)).toEqual([keys[0], keys[0], keys[0]])
+  expect(keys[3]).toMatch(/^[0-9a-f]{32}$/)
+  expect(keys[3]).not.toBe(keys[0])
+})
+
+test.each([400, 422])('a postpone after a %i has a new key', async (status) => {
+  const { posts } = show(newLoan(), () => json(status, { detail: 'No' }))
+  await askToPostpone()
+  await postponeAndSeeError('No')
+  fireEvent.click(button('Postpone'))
+  await waitFor(() => { expect(posts(EXTENSIONS)).toHaveLength(2) })
+
+  const [first, second] = posts(EXTENSIONS).map(requestKey)
+  expect(second).toMatch(/^[0-9a-f]{32}$/)
+  expect(second).not.toBe(first)
 })

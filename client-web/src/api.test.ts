@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ApiError, loan, loans, me, postpone, register, takeLoan } from './api'
 import {
-  bearer, CLIENT, ISSUER, json, newTokens, openAddress, storeTokens, stubFetch, TOKEN_URL, unreachable,
+  bearer, CLIENT, ISSUER, json, newTokens, openAddress, requestKey, storeTokens, stubFetch, TOKEN_URL, unreachable,
 } from './testing'
 
 const LOANS = '/api/v1/me/loans'
@@ -38,20 +38,23 @@ test('reads the client and the loans with the token', async () => {
 test.each([[200, false], [202, true]])('takeLoan with status %i gives checkedLater %s', async (status, checkedLater) => {
   const { requests } = stubFetch({ [LOANS]: () => json(status, LOAN) })
 
-  expect(await takeLoan(REQUEST)).toEqual({ loan: LOAN, checkedLater })
+  expect(await takeLoan(REQUEST, 'key-1')).toEqual({ loan: LOAN, checkedLater })
 
   const [request] = requests(LOANS)
   expect(request).toMatchObject({ method: 'POST', body: JSON.stringify(REQUEST) })
   expect(new Headers(request!.headers).get('Content-Type')).toBe('application/json')
+  expect(requestKey(request!)).toBe('key-1')
 })
 
 test('postpone gives the new date and interest', async () => {
   const answer = { id: 1, returnDate: '2027-12-23T10:00:00Z', interestRate: 15 }
   const { requests } = stubFetch({ [`${LOANS}/7/extensions`]: () => json(200, answer) })
 
-  expect(await postpone(7)).toEqual(answer)
+  expect(await postpone(7, 'key-1')).toEqual(answer)
 
-  expect(requests(`${LOANS}/7/extensions`)[0]!.method).toBe('POST')
+  const [request] = requests(`${LOANS}/7/extensions`)
+  expect(request!.method).toBe('POST')
+  expect(requestKey(request!)).toBe('key-1')
 })
 
 test('register needs no login', async () => {
@@ -78,7 +81,7 @@ test.each([
 ])('status %i with %j shows %j', async (status, body, messages) => {
   stubFetch({ [LOANS]: () => json(status, body) })
 
-  const error = await takeLoan(REQUEST).catch((e: unknown) => e)
+  const error = await takeLoan(REQUEST, 'key-1').catch((e: unknown) => e)
 
   expect(error).toBeInstanceOf(ApiError)
   expect(error).toMatchObject({ status, messages })
@@ -124,6 +127,21 @@ test('401 renews the token once and repeats the call', async () => {
 
   expect(requests(LOANS).map(bearer)).toEqual(['Bearer access-1', 'Bearer access-2'])
   expect(requests(TOKEN_URL)).toHaveLength(1)
+})
+
+test.each([
+  ['takeLoan', LOANS, () => takeLoan(REQUEST, 'key-1')],
+  ['postpone', `${LOANS}/7/extensions`, () => postpone(7, 'key-1')],
+])('%s keeps its key when it is repeated with a new token', async (_, url, sendRequest) => {
+  const { requests } = stubFetch({
+    [url]: (request) => bearer(request) === 'Bearer access-2' ? json(200, LOAN) : json(401, {}),
+    [TOKEN_URL]: () => newTokens(2),
+  })
+
+  await sendRequest()
+
+  expect(requests(url).map(bearer)).toEqual(['Bearer access-1', 'Bearer access-2'])
+  expect(requests(url).map(requestKey)).toEqual(['key-1', 'key-1'])
 })
 
 test('a 401 that arrives after another call renewed the token does not renew it again', async () => {

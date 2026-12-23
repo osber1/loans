@@ -7,7 +7,7 @@ export function TakeLoan() {
   const [amount, setAmount] = useState('')
   const [months, setMonths] = useState('')
   const { waiting, error, send } = useSendOnce(
-    () => takeLoan({ amount: Number(amount), termInMonths: Number(months) }),
+    (key) => takeLoan({ amount: Number(amount), termInMonths: Number(months) }, key),
     // Replaces the form in the history, so that Back leads to the list
     ({ loan }) => { location.replace(`#/loans/${loan.id}`) },
   )
