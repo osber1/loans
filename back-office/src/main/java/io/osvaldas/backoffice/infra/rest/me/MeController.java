@@ -25,7 +25,6 @@ import io.osvaldas.backoffice.repositories.mapper.LoanPostponesMapper;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 
-// Error Prone doesn't recognize @LoggedInClientId as an annotated parameter
 @SuppressWarnings("RequestMappingAnnotation")
 @RestController
 @AllArgsConstructor
@@ -46,7 +45,6 @@ public class MeController {
 
     private final LoanPostponesMapper postponeMapper;
 
-    /** Spring calls this before every address of this controller, and before it validates the request. */
     @ModelAttribute
     public void requireActiveClient(@LoggedInClientId String clientId) {
         clientService.requireActiveClient(clientId);
