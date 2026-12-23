@@ -33,7 +33,7 @@ class NotificationOutboxRepositorySpec extends AbstractDatabaseSpec {
         given:
             save('old').tap { publishedAt = DATE }
             save('recent').tap { publishedAt = DATE.plusDays(10) }
-            NotificationOutbox pending = save('pending')
+            save('pending')
             entityManager.flush()
             entityManager.clear()
         when:
@@ -41,7 +41,6 @@ class NotificationOutboxRepositorySpec extends AbstractDatabaseSpec {
         then:
             deleted == 1
             repository.findAll()*.clientId.toSet() == ['recent', 'pending'] as Set
-            repository.findById(pending.id).present
     }
 
     private NotificationOutbox save(String clientId) {

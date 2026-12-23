@@ -38,7 +38,6 @@ import com.zaxxer.hikari.HikariDataSource
 
 import javax.sql.DataSource
 
-import io.osvaldas.api.clients.ClientRegisterRequest
 import io.osvaldas.api.clients.ClientResponse
 import io.osvaldas.backoffice.infra.rest.AbstractControllerSpec
 import io.osvaldas.backoffice.repositories.entities.NotificationOutbox
@@ -74,19 +73,17 @@ class ClientControllerSpec extends AbstractControllerSpec {
     PollingConditions conditions = new PollingConditions(timeout: 10)
 
     void 'should register new client without exposing the activation token'() {
-        given:
-            ClientRegisterRequest clientRequest = buildRegisterClientRequest()
         when:
-            MockHttpServletResponse response = sendRegistrationClientRequest(clientRequest)
+            MockHttpServletResponse response = send(post('/api/v1/clients'), VALID_REGISTRATION)
         then:
             response.status == OK.value()
         and:
             with(objectMapper.readValue(response.contentAsString, ClientResponse)) {
-                firstName() == clientRequest.firstName()
-                lastName() == clientRequest.lastName()
-                personalCode() == clientRequest.personalCode()
-                email() == clientRequest.email()
-                phoneNumber() == clientRequest.phoneNumber()
+                firstName() == NAME
+                lastName() == SURNAME
+                personalCode() == CLIENT_PERSONAL_CODE
+                email() == CLIENT_EMAIL
+                phoneNumber() == CLIENT_PHONE_NUMBER
                 status() == REGISTERED
             }
         and:
@@ -95,7 +92,7 @@ class ClientControllerSpec extends AbstractControllerSpec {
 
     void 'should relay the activation email and forget its token when registering a client'() {
         when:
-            MockHttpServletResponse response = sendRegistrationClientRequest(buildRegisterClientRequest())
+            MockHttpServletResponse response = send(post('/api/v1/clients'), VALID_REGISTRATION)
         then:
             conditions.eventually {
                 List<NotificationOutbox> outbox = notificationOutboxRepository.findAll()
@@ -137,9 +134,9 @@ class ClientControllerSpec extends AbstractControllerSpec {
 
     void 'should not register a second client with the same personal code'() {
         given:
-            sendRegistrationClientRequest(buildRegisterClientRequest())
+            send(post('/api/v1/clients'), VALID_REGISTRATION)
         when:
-            MockHttpServletResponse response = sendRegistrationClientRequest(buildRegisterClientRequest())
+            MockHttpServletResponse response = send(post('/api/v1/clients'), VALID_REGISTRATION)
         then:
             response.status == BAD_REQUEST.value()
             readProblem(response).detail == CLIENT_ALREADY_EXIST
@@ -207,17 +204,6 @@ class ClientControllerSpec extends AbstractControllerSpec {
                 email() == CLIENT_EMAIL
                 phoneNumber() == CLIENT_PHONE_NUMBER
             }
-    }
-
-    void 'should change client status to deleted when deleting a client'() {
-        given:
-            clientRepository.save(registeredClientWithId)
-        when:
-            MockHttpServletResponse response = send(delete('/api/v1/clients/{id}', CLIENT_ID))
-        then:
-            response.status == OK.value()
-        and:
-            clientRepository.findById(CLIENT_ID).get().status == DELETED
     }
 
     void 'should return conflict when updating client with incorrect version'() {
@@ -316,7 +302,7 @@ class ClientControllerSpec extends AbstractControllerSpec {
             'emailed' | post(LOGIN_EMAIL_URI, CLIENT_ID)          | null
     }
 
-    void 'should switch the login off when deleting a client'() {
+    void 'should mark a client as deleted and switch the login off when deleting a client'() {
         given:
             clientRepository.save(activeClientWithId)
             keycloakFindsLogins()
@@ -324,6 +310,8 @@ class ClientControllerSpec extends AbstractControllerSpec {
             MockHttpServletResponse response = send(delete('/api/v1/clients/{id}', CLIENT_ID))
         then:
             response.status == OK.value()
+        and:
+            clientRepository.findById(CLIENT_ID).get().status == DELETED
             wireMock.verify(1, putRequestedFor(urlPathEqualTo(LOGIN_PATH))
                 .withRequestBody(equalToJson('{"enabled":false}')))
     }
@@ -399,7 +387,7 @@ class ClientControllerSpec extends AbstractControllerSpec {
         then:
             response.status == BAD_REQUEST.value()
             response.contentType.startsWith('application/problem+json')
-            readProblem(response).errors.every { it.startsWith("${parameter}: ") }
+            readProblem(response).errors*.startsWith("${parameter}: ") == [true]
         where:
             [url, [parameter, value]] << [
                 ['/api/v1/clients', '/api/v1/clients/status?status=ACTIVE'],
@@ -421,10 +409,6 @@ class ClientControllerSpec extends AbstractControllerSpec {
             'emailed' | post(LOGIN_EMAIL_URI, CLIENT_ID)          | null
     }
 
-    private MockHttpServletResponse sendRegistrationClientRequest(ClientRegisterRequest request) {
-        send(post('/api/v1/clients'), request)
-    }
-
     private MockHttpServletResponse send(MockHttpServletRequestBuilder request, Object body = null) {
         if (body != null) {
             request.content(objectMapper.writeValueAsString(body)).contentType(APPLICATION_JSON)
@@ -434,10 +418,6 @@ class ClientControllerSpec extends AbstractControllerSpec {
 
     private Map readProblem(MockHttpServletResponse response) {
         objectMapper.readValue(response.contentAsString, Map)
-    }
-
-    private ClientRegisterRequest buildRegisterClientRequest() {
-        buildClientRequest(NAME, SURNAME, CLIENT_PERSONAL_CODE, CLIENT_EMAIL, CLIENT_PHONE_NUMBER)
     }
 
 }
