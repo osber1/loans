@@ -23,9 +23,9 @@ See [README.md](README.md) for the modules, startup and CI. The deployment setup
 * The database schema comes only from Liquibase. Add a new `changeSet` with a rollback to
   `back-office/src/main/resources/db/changelog/db.changelog-master.xml`; never edit an existing one.
 * The services don't declare RabbitMQ queues, exchanges or policies. They are defined in `loans-infra`, and
-  `AbstractIntegrationSpec` in `notification-service` repeats them.
+  `AbstractIntegrationSpec` in `notification-service` and `AbstractControllerSpec` in `back-office` repeat them.
 * Emails go through the outbox (`NotificationOutboxService`), so a message is saved together with the client and sent afterwards.
-* Test images (`SharedPostgres`, `AbstractIntegrationSpec`) should match the versions in `loans-infra`.
+* Test images (`SharedPostgres`, `AbstractControllerSpec`, `AbstractIntegrationSpec`) should match the versions in `loans-infra`.
 * Only incoming HTTP requests start a trace, and actuator requests never do. This is set in `RequestTracingAutoConfiguration`
   in `api`.
 * Settings for Docker and Kubernetes are in the `docker` and `k8s` profiles.
