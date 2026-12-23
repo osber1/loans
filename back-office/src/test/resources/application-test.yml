@@ -9,6 +9,8 @@ spring:
         config:
           risk-checker:
             read-timeout: 500
+          keycloak:
+            read-timeout: 500
 
 management:
   tracing:

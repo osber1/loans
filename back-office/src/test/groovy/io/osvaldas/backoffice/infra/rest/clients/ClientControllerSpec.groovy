@@ -1,5 +1,13 @@
 package io.osvaldas.backoffice.infra.rest.clients
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson
+import static com.github.tomakehurst.wiremock.client.WireMock.post as stubPost
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
+import static com.github.tomakehurst.wiremock.client.WireMock.put as stubPut
+import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
+import static com.github.tomakehurst.wiremock.client.WireMock.serverError
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import static io.osvaldas.api.clients.Status.ACTIVE
 import static io.osvaldas.api.clients.Status.DELETED
 import static io.osvaldas.api.clients.Status.REGISTERED
@@ -7,7 +15,9 @@ import static java.util.concurrent.TimeUnit.SECONDS
 import static org.springframework.http.HttpStatus.BAD_REQUEST
 import static org.springframework.http.HttpStatus.CONFLICT
 import static org.springframework.http.HttpStatus.NOT_FOUND
+import static org.springframework.http.HttpStatus.NO_CONTENT
 import static org.springframework.http.HttpStatus.OK
+import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE
 import static org.springframework.http.MediaType.APPLICATION_JSON
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
@@ -36,6 +46,8 @@ import io.osvaldas.backoffice.repositories.entities.NotificationOutbox
 import spock.util.concurrent.PollingConditions
 
 class ClientControllerSpec extends AbstractControllerSpec {
+
+    static final String LOGIN_EMAIL_URI = '/api/v1/clients/{id}/login-email'
 
     static final String INVALID_PHONE_NUMBER = 'Phone number must be 11 digits length and start with country code.'
 
@@ -251,6 +263,98 @@ class ClientControllerSpec extends AbstractControllerSpec {
             }
     }
 
+    void 'should change the login when the name and email of a client change'() {
+        given:
+            clientRepository.save(activeClientWithId)
+            keycloakFindsLogins()
+        when:
+            MockHttpServletResponse response = send(put('/api/v1/clients'), VALID_UPDATE)
+        then:
+            response.status == OK.value()
+        and:
+            wireMock.verify(1, putRequestedFor(urlPathEqualTo(LOGIN_PATH)).withRequestBody(equalToJson(
+                '{"email":"edited@mail.com","firstName":"editedName","lastName":"editedSurname"}')))
+    }
+
+    void 'should not save a changed client when the email is used by another login'() {
+        given:
+            clientRepository.save(activeClientWithId)
+            keycloakFindsLogins()
+            wireMock.stubFor(stubPut(urlPathEqualTo(LOGIN_PATH)).willReturn(aResponse().withStatus(CONFLICT.value())))
+        when:
+            MockHttpServletResponse response = send(put('/api/v1/clients'), VALID_UPDATE)
+        then:
+            response.status == BAD_REQUEST.value()
+            readProblem(response).detail == 'Another login already uses this email.'
+        and:
+            clientRepository.findById(CLIENT_ID).get().email == CLIENT_EMAIL
+    }
+
+    void 'should save nothing when a client is #action while Keycloak is down'() {
+        given:
+            clientRepository.save(activeClientWithId)
+            wireMock.stubFor(stubPost(urlPathEqualTo(KEYCLOAK_TOKEN_PATH)).willReturn(serverError()))
+        when:
+            MockHttpServletResponse response = send(request, body)
+        then:
+            response.status == SERVICE_UNAVAILABLE.value()
+            readProblem(response).detail == 'The login service is unavailable. Try again later.'
+        and:
+            with(clientRepository.findById(CLIENT_ID).get()) {
+                email == CLIENT_EMAIL
+                status == ACTIVE
+                version == 0L
+            }
+        where:
+            action    | request                                   | body
+            'updated' | put('/api/v1/clients')                    | VALID_UPDATE
+            'deleted' | delete('/api/v1/clients/{id}', CLIENT_ID) | null
+            'emailed' | post(LOGIN_EMAIL_URI, CLIENT_ID)          | null
+    }
+
+    void 'should switch the login off when deleting a client'() {
+        given:
+            clientRepository.save(activeClientWithId)
+            keycloakFindsLogins()
+        when:
+            MockHttpServletResponse response = send(delete('/api/v1/clients/{id}', CLIENT_ID))
+        then:
+            response.status == OK.value()
+            wireMock.verify(1, putRequestedFor(urlPathEqualTo(LOGIN_PATH))
+                .withRequestBody(equalToJson('{"enabled":false}')))
+    }
+
+    void 'should send the password email to an active client with logins #logins'() {
+        given:
+            clientRepository.save(activeClientWithId)
+            keycloakFindsLogins(logins)
+        when:
+            MockHttpServletResponse response = send(post(LOGIN_EMAIL_URI, CLIENT_ID))
+        then:
+            response.status == NO_CONTENT.value()
+            response.contentAsString.empty
+        and:
+            wireMock.verify(created, postRequestedFor(urlPathEqualTo(LOGINS_PATH)))
+            wireMock.verify(1, putRequestedFor(urlPathEqualTo(PASSWORD_EMAIL_PATH)))
+        where:
+            logins                || created
+            '[]'                  || 1
+            '[{"id":"login-id"}]' || 0
+    }
+
+    void 'should not send the password email to a client who is #clientStatus'() {
+        given:
+            clientRepository.save(buildClient(CLIENT_ID, [] as Set, clientStatus))
+        when:
+            MockHttpServletResponse response = send(post(LOGIN_EMAIL_URI, CLIENT_ID))
+        then:
+            response.status == BAD_REQUEST.value()
+            readProblem(response).detail == CLIENT_NOT_ACTIVE
+            wireMock.verify(0, putRequestedFor(urlPathEqualTo(PASSWORD_EMAIL_PATH)))
+        where:
+            clientStatus << [REGISTERED, DELETED]
+    }
+
     void 'should return page #page of #url sorted by last name in descending order'() {
         given:
             clientRepository.saveAll([
@@ -310,6 +414,7 @@ class ClientControllerSpec extends AbstractControllerSpec {
             'read'    | get('/api/v1/clients/{id}', CLIENT_ID)    | null
             'deleted' | delete('/api/v1/clients/{id}', CLIENT_ID) | null
             'updated' | put('/api/v1/clients')                    | VALID_UPDATE
+            'emailed' | post(LOGIN_EMAIL_URI, CLIENT_ID)          | null
     }
 
     private MockHttpServletResponse sendRegistrationClientRequest(ClientRegisterRequest request) {

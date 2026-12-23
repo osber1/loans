@@ -34,6 +34,7 @@ import io.osvaldas.api.risk.validation.RiskValidationRequest
 import io.osvaldas.api.risk.validation.RiskRejectionReason
 import io.osvaldas.api.risk.validation.RiskValidationResponse
 import io.osvaldas.backoffice.domain.clients.ClientService
+import io.osvaldas.backoffice.domain.logins.LoginService
 import io.osvaldas.backoffice.domain.notifications.NotificationOutboxService
 import io.osvaldas.backoffice.infra.configuration.PropertiesConfig
 import io.osvaldas.backoffice.repositories.AbstractDatabaseSpec
@@ -74,6 +75,9 @@ class LoanServiceIntegrationSpec extends AbstractDatabaseSpec {
 
     @SpringBean
     NotificationOutboxService notificationOutbox = Mock()
+
+    @SpringBean
+    LoginService loginService = Mock()
 
     @Subject
     @Autowired

@@ -34,6 +34,7 @@ Then try it in [Swagger UI](http://localhost:8080/swagger-ui.html):
 
 1) Select "Authorize" and log in as `admin` / `admin`. Leave the client secret empty. The login lasts 5 minutes.
 2) Register a client, open the activation link from the email in [Mailpit](http://localhost:8025) and confirm the activation.
+   A second email has a link to choose a password.
 3) Take a loan.
 4) Postpone the loan.
 
@@ -41,6 +42,10 @@ Then try it in [Swagger UI](http://localhost:8080/swagger-ui.html):
 
 Back-office accepts only requests with a token from [Keycloak](http://localhost:8180) that has the `admin` role. Without a
 valid token the answer is 401, without the role 403. `guest` / `guest` is a user without the role.
+
+A client gets a login with the `client` role when they activate their account, and Keycloak emails them a link to choose a
+password. The link works for 24 hours. `POST /api/v1/clients/{id}/login-email` sends it again, and creates the login if there is
+none. Changing or deleting a client also changes their login or switches it off, so all of this needs Keycloak to be running.
 
 These work without a login: registering a client, the activation pages, Swagger UI, `/login-demo.html` and the actuator.
 

@@ -8,7 +8,7 @@ final class ActivationPages {
         """);
 
     static final String ACTIVATED_PAGE = page("Your account is activated", """
-        <p>You're all set. You can close this page.</p>
+        <p>Check your email to choose a password. The link in it works for 24 hours.</p>
         """);
 
     static final String INVALID_LINK_PAGE = page("This link doesn't work", """
@@ -19,6 +19,11 @@ final class ActivationPages {
 
     static final String EXPIRED_LINK_PAGE = page("This link has expired", """
         <p>Your account hasn't been activated, and this link can no longer be used.</p>
+        <p>Please contact us for help.</p>
+        """);
+
+    static final String EMAIL_IN_USE_PAGE = page("This email is already used", """
+        <p>Your account hasn't been activated, because another account uses the same email address.</p>
         <p>Please contact us for help.</p>
         """);
 

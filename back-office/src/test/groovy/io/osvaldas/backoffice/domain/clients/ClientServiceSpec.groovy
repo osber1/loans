@@ -18,6 +18,7 @@ import io.osvaldas.api.email.EmailMessage
 import io.osvaldas.api.exceptions.ApiRequestException
 import io.osvaldas.api.exceptions.BadRequestException
 import io.osvaldas.backoffice.AbstractSpec
+import io.osvaldas.backoffice.domain.logins.LoginService
 import io.osvaldas.backoffice.domain.notifications.NotificationOutboxService
 import io.osvaldas.backoffice.infra.configuration.PropertiesConfig
 import io.osvaldas.backoffice.repositories.ClientRepository
@@ -36,6 +37,8 @@ class ClientServiceSpec extends AbstractSpec {
 
     NotificationOutboxService notificationOutbox = Mock()
 
+    LoginService loginService = Mock()
+
     Clock clock = Clock.fixed(DATE.toInstant(), DATE.zone)
 
     PropertiesConfig config = Stub {
@@ -43,7 +46,7 @@ class ClientServiceSpec extends AbstractSpec {
     }
 
     @Subject
-    ClientService clientService = new ClientService(clientRepository, notificationOutbox, clock, config,
+    ClientService clientService = new ClientService(clientRepository, notificationOutbox, loginService, clock, config,
         Stub(ApplicationEventPublisher))
 
     void 'should email the activation token and store only its hash and expiry when registering a client'() {
@@ -64,17 +67,52 @@ class ClientServiceSpec extends AbstractSpec {
             client.activationTokenExpiresAt == DATE.plusDays(7)
     }
 
-    void 'should activate registered client when the token matches'() {
+    void 'should activate registered client and then create the login when the token matches'() {
         given:
             Client client = clientWithActivationToken(TOKEN, TOMORROW)
         when:
             clientService.activateClient(CLIENT_ID, TOKEN)
         then:
             1 * clientRepository.findById(CLIENT_ID) >> of(client)
+            1 * clientRepository.saveAndFlush(client)
+        then:
+            1 * loginService.create(client)
         and:
             client.status == ACTIVE
             client.activationTokenHash == null
             client.activationTokenExpiresAt == null
+    }
+
+    void 'should change the login after saving the client when #changed is changed'() {
+        given:
+            Client client = buildClient(CLIENT_ID, [] as Set, ACTIVE)
+        when:
+            clientService.updateClient(buildClient(CLIENT_ID, [] as Set, ACTIVE).tap { it[changed] = value })
+        then:
+            1 * clientRepository.findById(CLIENT_ID) >> of(client)
+            1 * clientRepository.saveAndFlush(client) >> client
+        then:
+            calls * loginService.update(client)
+        where:
+            changed       | value            || calls
+            'email'       | 'other@mail.com' || 1
+            'firstName'   | 'Other'          || 1
+            'lastName'    | 'Other'          || 1
+            'phoneNumber' | '37060000000'    || 0
+    }
+
+    void 'should switch the login off after saving the deleted client'() {
+        given:
+            Client client = buildClient(CLIENT_ID, [] as Set, ACTIVE)
+        when:
+            clientService.deleteClient(CLIENT_ID)
+        then:
+            1 * clientRepository.findById(CLIENT_ID) >> of(client)
+            1 * clientRepository.saveAndFlush(client)
+        then:
+            1 * loginService.disable(CLIENT_ID)
+        and:
+            client.status == DELETED
     }
 
     void 'should not activate client when #reason'() {
@@ -86,6 +124,7 @@ class ClientServiceSpec extends AbstractSpec {
             clientService.activateClient(CLIENT_ID, token)
         then:
             1 * clientRepository.findById(CLIENT_ID) >> of(client)
+            0 * loginService._
         and:
             ApiRequestException e = thrown()
             e.class == exceptionType

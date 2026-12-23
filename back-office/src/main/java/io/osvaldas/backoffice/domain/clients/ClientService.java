@@ -5,6 +5,7 @@ import static io.osvaldas.api.clients.Status.DELETED;
 import static io.osvaldas.api.clients.Status.REGISTERED;
 import static io.osvaldas.api.util.ExceptionMessages.ACTIVATION_LINK_INVALID;
 import static io.osvaldas.api.util.ExceptionMessages.CLIENT_ALREADY_EXIST;
+import static io.osvaldas.api.util.ExceptionMessages.CLIENT_NOT_ACTIVE;
 import static io.osvaldas.api.util.ExceptionMessages.CLIENT_NOT_FOUND;
 import static io.osvaldas.backoffice.repositories.specifications.ClientSpecifications.clientStatusIs;
 import static org.springframework.transaction.annotation.Propagation.MANDATORY;
@@ -25,7 +26,9 @@ import org.springframework.transaction.annotation.Transactional;
 import io.osvaldas.api.clients.Status;
 import io.osvaldas.api.email.EmailMessage;
 import io.osvaldas.api.exceptions.BadRequestException;
+import io.osvaldas.api.exceptions.ClientNotActiveException;
 import io.osvaldas.api.exceptions.NotFoundException;
+import io.osvaldas.backoffice.domain.logins.LoginService;
 import io.osvaldas.backoffice.domain.notifications.NotificationOutboxService;
 import io.osvaldas.backoffice.infra.configuration.PropertiesConfig;
 import io.osvaldas.backoffice.repositories.ClientRepository;
@@ -41,6 +44,8 @@ public class ClientService {
     private final ClientRepository clientRepository;
 
     private final NotificationOutboxService notificationOutbox;
+
+    private final LoginService loginService;
 
     private final Clock clock;
 
@@ -93,16 +98,32 @@ public class ClientService {
         if (!Objects.equals(client.getVersion(), changes.getVersion())) {
             throw new ObjectOptimisticLockingFailureException(Client.class, id);
         }
-        client.setFirstName(changes.getFirstName());
-        client.setLastName(changes.getLastName());
-        client.setEmail(changes.getEmail());
-        client.setPhoneNumber(changes.getPhoneNumber());
-        return clientRepository.saveAndFlush(client);
+        boolean loginChanged = !hasSameLogin(client, changes);
+        applyChanges(client, changes);
+        Client savedClient = clientRepository.saveAndFlush(client);
+        if (loginChanged) {
+            loginService.update(savedClient);
+        }
+        return savedClient;
     }
 
     @Transactional
     public void deleteClient(String id) {
-        changeClientStatus(id, DELETED);
+        log.info("Deleting client: {}", id);
+        Client client = findClient(id);
+        client.setStatus(DELETED);
+        clientRepository.saveAndFlush(client);
+        loginService.disable(id);
+    }
+
+    @Transactional
+    public void sendLoginEmail(String id) {
+        // The lock keeps the client from being deleted in the meantime, which would leave the login switched on
+        Client client = getClientForUpdate(id);
+        if (ACTIVE != client.getStatus()) {
+            throw new ClientNotActiveException(CLIENT_NOT_ACTIVE);
+        }
+        loginService.create(client);
     }
 
     @Transactional(readOnly = true)
@@ -118,6 +139,8 @@ public class ClientService {
         client.setStatus(ACTIVE);
         client.setActivationTokenHash(null);
         client.setActivationTokenExpiresAt(null);
+        clientRepository.saveAndFlush(client);
+        loginService.create(client);
         eventPublisher.publishEvent(new ClientActivatedEvent());
     }
 
@@ -133,9 +156,17 @@ public class ClientService {
         }
     }
 
-    private void changeClientStatus(String id, Status status) {
-        log.info("Changing client: {} status to: {}", id, status);
-        findClient(id).setStatus(status);
+    private static void applyChanges(Client client, Client changes) {
+        client.setFirstName(changes.getFirstName());
+        client.setLastName(changes.getLastName());
+        client.setEmail(changes.getEmail());
+        client.setPhoneNumber(changes.getPhoneNumber());
+    }
+
+    private static boolean hasSameLogin(Client client, Client changes) {
+        return client.getEmail().equals(changes.getEmail())
+            && client.getFirstName().equals(changes.getFirstName())
+            && client.getLastName().equals(changes.getLastName());
     }
 
     private static Pageable pageRequest(int page, int size) {

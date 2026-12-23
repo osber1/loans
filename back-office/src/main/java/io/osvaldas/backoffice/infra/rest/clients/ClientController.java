@@ -1,5 +1,7 @@
 package io.osvaldas.backoffice.infra.rest.clients;
 
+import static org.springframework.http.HttpStatus.NO_CONTENT;
+
 import java.util.Collection;
 
 import org.springframework.data.domain.Page;
@@ -12,6 +14,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.osvaldas.api.clients.ClientRegisterRequest;
@@ -73,6 +76,13 @@ public class ClientController {
     @DeleteMapping("clients/{id}")
     public void deleteClient(@PathVariable String id) {
         service.deleteClient(id);
+    }
+
+    @PostMapping("clients/{id}/login-email")
+    @ResponseStatus(NO_CONTENT)
+    @Operation(description = "Emails an active client a link to choose a password, and creates their login if there is none.")
+    public void sendLoginEmail(@PathVariable String id) {
+        service.sendLoginEmail(id);
     }
 
     private ResponseEntity<Collection<ClientResponse>> toPagedResponse(Page<Client> clients) {
