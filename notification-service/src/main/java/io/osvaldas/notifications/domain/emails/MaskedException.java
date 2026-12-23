@@ -9,10 +9,6 @@ import static java.util.stream.Collectors.joining;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-/**
- * Stands in for an exception that may quote the receiver's address: prints the same type, reason and stack trace, with the
- * address masked.
- */
 final class MaskedException extends RuntimeException {
 
     private static final String MASK = "***";
