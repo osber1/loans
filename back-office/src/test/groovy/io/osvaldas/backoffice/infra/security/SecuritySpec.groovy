@@ -2,6 +2,8 @@ package io.osvaldas.backoffice.infra.security
 
 import static com.github.tomakehurst.wiremock.client.WireMock.get as stubGet
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson
+import static com.github.tomakehurst.wiremock.client.WireMock.post as stubPost
+import static io.osvaldas.api.clients.Status.ACTIVE
 import static jakarta.servlet.DispatcherType.ERROR
 import static org.springframework.http.HttpHeaders.ACCEPT
 import static org.springframework.http.HttpHeaders.AUTHORIZATION
@@ -14,6 +16,7 @@ import static org.springframework.http.HttpStatus.FORBIDDEN
 import static org.springframework.http.HttpStatus.OK
 import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE
 import static org.springframework.http.HttpStatus.UNAUTHORIZED
+import static org.springframework.http.MediaType.APPLICATION_JSON
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request
@@ -40,7 +43,9 @@ import com.nimbusds.jwt.JWTClaimsSet
 import com.nimbusds.jwt.PlainJWT
 import com.nimbusds.jwt.SignedJWT
 
+import io.osvaldas.api.risk.validation.RiskValidationResponse
 import io.osvaldas.backoffice.infra.rest.AbstractControllerSpec
+import io.osvaldas.backoffice.repositories.entities.Client
 
 @TestPropertySource(properties = 'spring.security.oauth2.resourceserver.jwt.jwk-set-uri=${risk.checker.url}/certs')
 class SecuritySpec extends AbstractControllerSpec {
@@ -56,6 +61,8 @@ class SecuritySpec extends AbstractControllerSpec {
     static final RSAKey KEY = newKey(KEY_ID)
 
     static final Map<String, Object> ADMIN = [realm_access: [roles: ['admin']]]
+
+    static final Map<String, Object> CLIENT = [realm_access: [roles: ['client']], preferred_username: CLIENT_ID]
 
     @Autowired
     WebApplicationContext context
@@ -77,6 +84,7 @@ class SecuritySpec extends AbstractControllerSpec {
             'the admin role'      | ADMIN                                       || OK
             'admin among others'  | [realm_access: [roles: ['other', 'admin']]] || OK
             'another role'        | [realm_access: [roles: ['other']]]          || FORBIDDEN
+            'the client role'     | CLIENT                                      || FORBIDDEN
             'no role in the list' | [realm_access: [roles: []]]                 || FORBIDDEN
             'no list of roles'    | [realm_access: [:]]                         || FORBIDDEN
             'no realm access'     | [:]                                         || FORBIDDEN
@@ -133,6 +141,46 @@ class SecuritySpec extends AbstractControllerSpec {
             GET    | '/login'
             POST   | '/login'
             POST   | '/logout'
+    }
+
+    void 'should let only clients use #method #path'() {
+        given:
+            Client client = clientRepository.save(buildClient(CLIENT_ID, [buildLoanWithoutId(100.0)] as Set, ACTIVE))
+            String uri = path.replace('{loanId}', "${client.loans.first().id}")
+            wireMock.stubFor(stubPost('/api/v1/validation')
+                .willReturn(okJson(objectMapper.writeValueAsString(RiskValidationResponse.passed()))))
+        expect:
+            isProblem(callWithoutToken(method, uri), UNAUTHORIZED)
+            isProblem(callWith(token(ADMIN), method, uri), FORBIDDEN)
+            callWith(token(CLIENT), method, uri).status == OK.value()
+        where:
+            method | path
+            GET    | '/api/v1/me'
+            GET    | '/api/v1/me/loans'
+            POST   | '/api/v1/me/loans'
+            GET    | '/api/v1/me/loans/{loanId}'
+            POST   | '/api/v1/me/loans/{loanId}/extensions'
+    }
+
+    void 'should refuse a client on #method #uri'() {
+        given:
+            clientRepository.save(activeClientWithId)
+        expect:
+            isProblem(callWith(token(CLIENT), method, uri), FORBIDDEN)
+        where:
+            method | uri
+            GET    | PROTECTED_URI
+            PUT    | PROTECTED_URI
+            GET    | "/api/v1/clients/${CLIENT_ID}"
+            DELETE | "/api/v1/clients/${CLIENT_ID}"
+            GET    | '/api/v1/clients/status?status=ACTIVE'
+            GET    | "/api/v1/loans?clientId=${CLIENT_ID}"
+            POST   | "/api/v1/loans?clientId=${CLIENT_ID}"
+            GET    | '/api/v1/loans/1'
+            POST   | '/api/v1/loans/extensions?loanId=1'
+            GET    | "/api/v1/revisions/clients/${CLIENT_ID}"
+            GET    | "/api/v1/revisions/loans/${LOAN_ID}"
+            GET    | '/api/v1/unknown'
     }
 
     void 'should answer a problem instead of a login page to a browser'() {
@@ -237,8 +285,12 @@ class SecuritySpec extends AbstractControllerSpec {
             objectMapper.readValue(response.contentAsString, Map).status == status.value()
     }
 
-    private MockHttpServletResponse callWith(String token) {
-        anonymousMvc.perform(get(PROTECTED_URI).header(AUTHORIZATION, "Bearer ${token}")).andReturn().response
+    private MockHttpServletResponse callWith(String token, HttpMethod method = GET, String uri = PROTECTED_URI) {
+        anonymousMvc.perform(request(method, uri)
+            .header(AUTHORIZATION, "Bearer ${token}")
+            .content(objectMapper.writeValueAsString(buildLoanRequest(100.00)))
+            .contentType(APPLICATION_JSON))
+            .andReturn().response
     }
 
     private MockHttpServletResponse callWithoutToken(HttpMethod method, String uri) {

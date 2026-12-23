@@ -40,6 +40,7 @@ button.toggle { padding: 0 4px; border: 0; background: none; color: #1f5eff; fon
 code, pre, .parameters dt, .parameters .value { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 13px; line-height: 20px; }
 code, pre, dd { overflow-wrap: anywhere; }
+#staff-request { margin-top: 12px; }
 pre { margin: 0; padding: 12px 16px; background: #f1f4f9; border-radius: 8px; color: #14213d; white-space: pre-wrap; }
 .answer pre { max-height: 420px; margin-top: 12px; overflow: auto; }
 .verdict { margin-top: 24px; padding: 12px 16px; border-left: 4px solid #5b6880; background: #f8fafc; }
@@ -103,7 +104,8 @@ called OAuth2 “authorization code flow”.</p>
 a token.</p>
 <h3>Who can log in</h3>
 <p><code>admin</code> / <code>admin</code> may use the API. <code>guest</code> / <code>guest</code> can log in too, but
-isn't allowed to use the API.</p>
+isn't allowed to use the API.
+A client logs in with their email address and may use only their own loans.</p>
 <p>If Keycloak still remembers you, it skips the password and sends you straight back.</p>
 <p class="actions"><button type="button" id="log-in">Log in</button></p>
 <div class="answer" id="login-answer"></div>
@@ -150,6 +152,7 @@ longer fits.</p>
 <h3>The important parts</h3>
 <dl class="claims">
 <div><dt>User</dt><dd><mark id="token-user"></mark></dd></div>
+<div id="token-email-row" hidden><dt>Email</dt><dd><mark id="token-email"></mark></dd></div>
 <div><dt>Roles</dt><dd><mark id="token-roles"></mark></dd></div>
 <div><dt>Issuer</dt><dd><mark id="token-issuer"></mark> (who made the token)</dd></div>
 <div><dt>Expires</dt><dd><mark id="token-expiry"></mark> <span id="countdown"></span></dd></div>
@@ -163,14 +166,22 @@ longer fits.</p>
 
 <section class="card step" id="step-6">
 <h2 tabindex="-1"><span class="number">6</span>Call the API with the token</h2>
-<p>The same request as in step 1, now with the token in the <code>Authorization</code> header. “Bearer” means that
-whoever carries the token may use it, so it has to be kept secret.</p>
+<p><span id="authorized-intro">The same request as in step 1, now with the token</span> in the
+<code>Authorization</code> header. “Bearer” means that whoever carries the token may use it, so it has to be kept
+secret.</p>
 <p class="waits-for">Waiting for step 4</p>
 <div class="content">
 <h3>The request</h3>
 <div id="authorized-request"></div>
 <p class="actions"><button type="button" id="call-with-token">Call the API</button></p>
 <div class="answer" id="authorized-answer"></div>
+<div id="staff-address" hidden>
+<h3>Can a client see all clients?</h3>
+<p>Send the request from step 1 with the same token and see. That address is only for staff.</p>
+<div id="staff-request"></div>
+<p class="actions"><button type="button" class="secondary" id="call-staff-address">Call the staff address</button></p>
+<div class="answer" id="staff-answer"></div>
+</div>
 </div>
 </section>
 
@@ -178,7 +189,7 @@ whoever carries the token may use it, so it has to be kept secret.</p>
 <h2>Try again</h2>
 <p><strong>Start again</strong> makes this page forget the code and the token. Keycloak still remembers you and won't ask
 for the password.</p>
-<p><strong>Log out</strong> also makes Keycloak forget you, so that you can log in as the other user. If this
+<p><strong>Log out</strong> also makes Keycloak forget you, so that you can log in as another user. If this
 page has no token yet, Keycloak asks you to confirm.</p>
 <p class="actions">
 <button type="button" class="secondary" id="start-again">Start again</button>
@@ -193,6 +204,7 @@ page has no token yet, Keycloak asks you to confirm.</p>
 const PAGE = `${location.origin}/login-demo.html`;
 const CLIENT_ID = 'loans-web';
 const API_REQUEST = { method: 'GET', url: `${location.origin}/api/v1/clients?page=0&size=5`, headers: {} };
+const OWN_LOANS_REQUEST = { ...API_REQUEST, url: `${location.origin}/api/v1/me/loans` };
 const LOGGED_OUT = 'logged-out';
 const STORAGE_KEY = 'login-demo';
 const ANSWER_TIMEOUT_MS = 15_000;
@@ -336,8 +348,8 @@ function exchangeRequest() {
   };
 }
 
-function authorizedRequest(accessToken) {
-  return { ...API_REQUEST, headers: { Authorization: `Bearer ${accessToken}` } };
+function authorizedRequest(request, accessToken) {
+  return { ...request, headers: { Authorization: `Bearer ${accessToken}` } };
 }
 
 async function send({ url, ...options }) {
@@ -467,16 +479,27 @@ function explainReuse({ status }) {
     : UNEXPECTED;
 }
 
-function explainAuthorized({ status }) {
+function explainStaffAddress(answer) {
+  return explainAuthorized(answer, 'The token is valid and has the admin role, so the API answers.',
+    'The API knows who you are, but you don\'t have the admin role. Logging in alone isn\'t enough.');
+}
+
+function explainOwnLoans(answer) {
+  return explainAuthorized(answer, 'The token is valid and has the client role, so the API answers with your own loans. It '
+    + 'takes your client ID from the token, so you can\'t ask for the loans of someone else.',
+    'The API knows who you are, but only an active client can see their loans.');
+}
+
+function explainAuthorized({ status }, accepted, refused) {
   const expired = secondsLeft() <= 0;
   switch (status) {
     case 200: return expired
       ? 'The token has just expired, but the API allows about a minute for clocks that differ. Try again a little later.'
-      : 'The token is valid and has the admin role, so the API answers.';
+      : accepted;
     case 401: return expired
       ? 'The token has expired, so the API no longer accepts it. Start again to get a new one.'
       : 'The API doesn\'t accept this token.';
-    case 403: return 'The API knows who you are, but you don\'t have the admin role. Logging in alone isn\'t enough.';
+    case 403: return refused;
     default: return UNEXPECTED;
   }
 }
@@ -492,14 +515,23 @@ function showCountdown() {
     : '(expired)';
 }
 
+function rolesIn(payload) {
+  return payload.realm_access?.roles ?? [];
+}
+
+function isClient({ payload }) {
+  return rolesIn(payload).includes('client');
+}
+
 function showToken({ header, payload }) {
-  const roles = payload.realm_access?.roles ?? [];
+  const roles = rolesIn(payload);
   byId('token-user').textContent = payload.preferred_username;
   byId('token-roles').textContent = roles.join(', ') || 'none: the token has no realm_access, the place where roles are listed';
   byId('token-issuer').textContent = payload.iss;
   byId('token-expiry').textContent = new Date(payload.exp * 1000).toLocaleTimeString();
   byId('token-header').textContent = JSON.stringify(header, null, 2);
-  byId('token-payload').replaceChildren(...highlightedJson(payload, ['preferred_username', 'realm_access', 'iss', 'exp']));
+  byId('token-payload').replaceChildren(...highlightedJson(payload,
+    ['preferred_username', 'realm_access', 'iss', 'exp', ...isClient({ payload }) ? ['email'] : []]));
   showCountdown();
   setInterval(showCountdown, 1000);
 }
@@ -541,8 +573,20 @@ function showTokens() {
   byId('reuse').hidden = !tokens;
   if (tokens) {
     showToken(tokens);
-    showRequest(byId('authorized-request'), authorizedRequest(tokens.accessToken));
+    showRequest(byId('authorized-request'),
+      authorizedRequest(isClient(tokens) ? OWN_LOANS_REQUEST : API_REQUEST, tokens.accessToken));
+    if (isClient(tokens)) {
+      showClientParts(tokens);
+    }
   }
+}
+
+function showClientParts({ accessToken, payload }) {
+  byId('token-email').textContent = payload.email;
+  byId('token-email-row').hidden = !payload.email;
+  byId('authorized-intro').textContent = 'A request for your own loans, with the token';
+  showRequest(byId('staff-request'), authorizedRequest(API_REQUEST, accessToken));
+  byId('staff-address').hidden = false;
 }
 
 function showNotice(kind, title, explanation) {
@@ -570,7 +614,7 @@ function findProblem(parameters) {
     return ['failed', 'The login didn\'t work', `Keycloak answered: ${parameters.get('error')} (${description}). You can try again in step 2.`];
   }
   if (parameters.get('state') === LOGGED_OUT) {
-    return ['accepted', 'You are logged out', 'Keycloak will ask for a password again. You can now log in as the other user.'];
+    return ['accepted', 'You are logged out', 'Keycloak will ask for a password again. You can now log in as another user.'];
   }
   if (parameters.get('state') !== flow.state) {
     return ['failed', 'This answer doesn\'t belong to our login', 'The state in the address is missing or isn\'t the one '
@@ -599,8 +643,13 @@ function connectButtons() {
   onClick('log-in', button => goToKeycloak(button, byId('login-answer'), `${endpoint('auth')}?${toQuery(loginParameters())}`));
   onClick('exchange', exchangeCode);
   onClick('reuse-code', button => run(button, byId('reuse-answer'), exchangeRequest(), explainReuse));
-  onClick('call-with-token', button => run(button, byId('authorized-answer'),
-    authorizedRequest(readTokens(flow.answer).accessToken), explainAuthorized));
+  onClick('call-with-token', button => {
+    const tokens = readTokens(flow.answer);
+    const [request, explain] = isClient(tokens) ? [OWN_LOANS_REQUEST, explainOwnLoans] : [API_REQUEST, explainStaffAddress];
+    run(button, byId('authorized-answer'), authorizedRequest(request, tokens.accessToken), explain);
+  });
+  onClick('call-staff-address', button => run(button, byId('staff-answer'),
+    authorizedRequest(API_REQUEST, readTokens(flow.answer).accessToken), explainStaffAddress));
   onClick('start-again', () => {
     prepareLogin();
     location.assign(PAGE);

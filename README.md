@@ -49,6 +49,9 @@ none. It also switches a login back on. Changing or deleting a client also chang
 needs Keycloak to be running. The email of a deleted client stays taken in Keycloak until staff change it with
 `PUT /api/v1/clients`.
 
+The addresses under `/api/v1/me` are for clients instead: they need the `client` role and an active client. A client sees
+only their own details and loans there, and can take or postpone a loan.
+
 These work without a login: registering a client, the activation pages, Swagger UI, `/login-demo.html` and the actuator.
 
 To see how a login with Keycloak works, open the [step by step login page](http://localhost:8080/login-demo.html).

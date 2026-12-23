@@ -73,6 +73,12 @@ public class LoanService {
             .orElseThrow(() -> new NotFoundException(LOAN_NOT_FOUND.formatted(id)));
     }
 
+    @Transactional(readOnly = true)
+    public Loan getLoan(long id, String clientId) {
+        return loanRepository.findWithPostponesByIdAndClientId(id, clientId)
+            .orElseThrow(() -> new NotFoundException(LOAN_NOT_FOUND.formatted(id)));
+    }
+
     @Transactional(propagation = MANDATORY)
     public Loan getLoanForUpdate(long id) {
         return loanRepository.findForUpdateById(id)

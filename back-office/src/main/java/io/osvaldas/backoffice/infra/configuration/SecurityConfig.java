@@ -28,9 +28,9 @@ public class SecurityConfig {
     private static final String ACTIVATION = "/api/v1/clients/{id}/activation";
 
     @Bean
-    public SecurityFilterChain adminsOnly(HttpSecurity http,
-                                          @Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors,
-                                          @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuer) {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                                   @Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors,
+                                                   @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuer) {
         AuthenticationEntryPoint entryPoint = problemEntryPoint(errors);
         return withoutSessions(http)
             .authorizeHttpRequests(requests -> requests
@@ -40,6 +40,7 @@ public class SecurityConfig {
                 .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/v3/api-docs.yaml").permitAll()
                 .requestMatchers("/login-demo.html").permitAll()
                 .requestMatchers("/actuator/**").permitAll()
+                .requestMatchers("/api/v1/me/**").hasRole("client")
                 .anyRequest().hasRole("admin"))
             .oauth2ResourceServer(server -> server
                 .jwt(withDefaults())

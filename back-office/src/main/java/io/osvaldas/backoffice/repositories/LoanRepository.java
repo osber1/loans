@@ -25,6 +25,9 @@ public interface LoanRepository extends JpaRepository<Loan, Long>, JpaSpecificat
     Optional<Loan> findWithPostponesById(long id);
 
     @EntityGraph(attributePaths = "loanPostpones")
+    Optional<Loan> findWithPostponesByIdAndClientId(long id, String clientId);
+
+    @EntityGraph(attributePaths = "loanPostpones")
     List<Loan> findAllWithPostponesByClientId(String clientId);
 
     @EntityGraph(attributePaths = "client")
