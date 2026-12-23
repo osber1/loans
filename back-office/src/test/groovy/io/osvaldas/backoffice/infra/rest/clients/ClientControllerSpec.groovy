@@ -166,7 +166,7 @@ class ClientControllerSpec extends AbstractControllerSpec {
             [personalCode: '123456789as']     || ['personalCode: Personal code must contain only digits.']
             [email: null]                     || ['email: Email must be not empty.']
             [email: 'test']                   || ['email: must be a well-formed email address']
-            [phoneNumber: '11111111111']      || ['phoneNumber: Invalid phone number provided.']
+            [phoneNumber: '11111111111']      || ["phoneNumber: ${INVALID_PHONE_NUMBER}".toString()]
             [firstName: null, lastName: null] || ['firstName: First name must be not empty.',
                                                   'lastName: Last name must be not empty.']
     }

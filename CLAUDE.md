@@ -7,6 +7,7 @@ See [README.md](README.md) for the modules, startup and CI. The deployment setup
 
 * `./gradlew check` runs the tests and static checks. It needs Docker for Testcontainers.
 * `./gradlew :back-office:test --tests '*ClientServiceSpec'` runs a single spec. In `back-office` even a unit spec needs Docker.
+* `./gradlew :back-office:websiteCheck` runs the types, linter and tests of `client-web`; `npm run check` there does the same.
 * `./gradlew :acceptance-tests:acceptanceTest` needs the whole stack running, so `check` skips it. Run it after changing an
   endpoint, the activation email or the messaging.
 

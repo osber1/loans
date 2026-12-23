@@ -39,6 +39,7 @@ public class SecurityConfig {
                 .requestMatchers(GET, ACTIVATION).permitAll()
                 .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/v3/api-docs.yaml").permitAll()
                 .requestMatchers("/login-demo.html").permitAll()
+                .requestMatchers("/", "/app/**").permitAll()
                 .requestMatchers("/actuator/**").permitAll()
                 .requestMatchers("/api/v1/me/**").hasRole("client")
                 .anyRequest().hasRole("admin"))

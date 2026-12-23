@@ -128,7 +128,7 @@ risk:
 keycloak:
   url: http://localhost:8180
   client-secret: back-office-secret
-  login-page: http://localhost:8080/login-demo.html
+  login-page: http://localhost:8080/app/
 
 scheduler:
   relayNotificationOutbox:
