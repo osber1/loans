@@ -12,6 +12,8 @@ import java.time.Clock
 import java.time.Duration
 import java.time.ZonedDateTime
 
+import org.springframework.context.ApplicationEventPublisher
+
 import io.osvaldas.api.email.EmailMessage
 import io.osvaldas.api.exceptions.ApiRequestException
 import io.osvaldas.api.exceptions.BadRequestException
@@ -41,7 +43,8 @@ class ClientServiceSpec extends AbstractSpec {
     }
 
     @Subject
-    ClientService clientService = new ClientService(clientRepository, notificationOutbox, clock, config)
+    ClientService clientService = new ClientService(clientRepository, notificationOutbox, clock, config,
+        Stub(ApplicationEventPublisher))
 
     void 'should email the activation token and store only its hash and expiry when registering a client'() {
         given:

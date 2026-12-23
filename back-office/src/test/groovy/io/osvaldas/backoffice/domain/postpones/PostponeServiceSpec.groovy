@@ -4,6 +4,8 @@ import static io.osvaldas.api.loans.Status.CLOSED
 import static io.osvaldas.api.loans.Status.NOT_EVALUATED
 import static io.osvaldas.api.loans.Status.REJECTED
 
+import org.springframework.context.ApplicationEventPublisher
+
 import io.osvaldas.api.exceptions.BadRequestException
 import io.osvaldas.backoffice.AbstractSpec
 import io.osvaldas.backoffice.domain.loans.LoanService
@@ -22,7 +24,7 @@ class PostponeServiceSpec extends AbstractSpec {
     }
 
     @Subject
-    PostponeService postponeService = new PostponeService(loanService, config)
+    PostponeService postponeService = new PostponeService(loanService, config, Stub(ApplicationEventPublisher))
 
     void 'should add a postpone with interest #interestRate when the loan was postponed #earlier times before'() {
         given:

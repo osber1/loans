@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.cache.CacheManager;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -34,6 +35,7 @@ import io.osvaldas.api.exceptions.ClientNotActiveException;
 import io.osvaldas.api.exceptions.NotFoundException;
 import io.osvaldas.api.exceptions.ValidationRuleException;
 import io.osvaldas.api.loans.Status;
+import io.osvaldas.api.risk.validation.RiskRejectionReason;
 import io.osvaldas.api.risk.validation.RiskValidationRequest;
 import io.osvaldas.api.risk.validation.RiskValidationResponse;
 import io.osvaldas.backoffice.domain.clients.ClientService;
@@ -62,6 +64,8 @@ public class LoanService {
     private final RiskCheckerClient riskCheckerClient;
 
     private final CacheManager cacheManager;
+
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public Loan getLoan(long id) {
@@ -153,7 +157,9 @@ public class LoanService {
     private Loan addLoanToClient(Client client, Loan loan) {
         loan.setInterestAndReturnDate(config.getInterestRate(), ZonedDateTime.now(clock));
         loan.setClient(client);
-        return loanRepository.save(loan);
+        Loan savedLoan = loanRepository.save(loan);
+        eventPublisher.publishEvent(new LoanRequestedEvent());
+        return savedLoan;
     }
 
     private Client getClient(String clientId) {
@@ -162,17 +168,19 @@ public class LoanService {
 
     private void approveAndSave(Loan loan) {
         log.info("Success validating loan: {}", loan.getId());
-        setStatusAndSave(loan, OPEN);
+        setStatusAndSave(loan, OPEN, null);
     }
 
     private void rejectLoanAndThrow(Loan loan, RiskValidationResponse response) {
-        setStatusAndSave(loan, REJECTED);
+        setStatusAndSave(loan, REJECTED, response.reason());
         throw new ValidationRuleException(response.reason(), response.message());
     }
 
-    private void setStatusAndSave(Loan loan, Status status) {
+    private void setStatusAndSave(Loan loan, Status status, RiskRejectionReason reason) {
         loan.setStatus(status);
         loanRepository.save(loan);
+        Duration evaluationTime = Duration.between(requestedAt(loan), ZonedDateTime.now(clock));
+        eventPublisher.publishEvent(new LoanEvaluatedEvent(status, reason, evaluationTime));
     }
 
 }

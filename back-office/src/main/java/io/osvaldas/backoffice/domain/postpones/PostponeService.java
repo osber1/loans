@@ -7,6 +7,7 @@ import static io.osvaldas.backoffice.infra.configuration.BeansConfig.LOAN_RESPON
 import java.util.Optional;
 
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,12 +28,15 @@ public class PostponeService {
 
     private final PropertiesConfig config;
 
+    private final ApplicationEventPublisher eventPublisher;
+
     @Transactional
     @CacheEvict(cacheNames = LOAN_RESPONSE_CACHE, key = "#id")
     public LoanPostpone postponeLoan(long id) {
         log.info("Postponing loan: {}", id);
         Loan loan = getOpenLoan(id);
         loan.postponeLoan(config.getPostponeDays(), config.getInterestIncrementFactor());
+        eventPublisher.publishEvent(new LoanPostponedEvent());
         return loan.getLastLoanPostpone();
     }
 
