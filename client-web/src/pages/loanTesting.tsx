@@ -24,10 +24,3 @@ export function renderAt(address: string, answers: Parameters<typeof stubFetch>[
   render(<StrictMode><App /></StrictMode>)
   return { posts: (url: string) => requests(url).filter(({ method }) => method === 'POST') }
 }
-
-/** An answer that waits until the test gives it. */
-export function laterAnswer() {
-  let give!: (response: Response) => void
-  const response = new Promise<Response>((resolve) => { give = resolve })
-  return { answer: () => response, give }
-}

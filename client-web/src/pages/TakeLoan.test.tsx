@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { currentAddress, json, newTokens, requestKey, storeTokens, TOKEN_URL, unreachable } from '../testing'
-import { laterAnswer, LOANS, newLoan, REFUSED, renderAt, UNCHECKED } from './loanTesting'
+import { currentAddress, json, laterAnswer, newTokens, requestKey, storeTokens, TOKEN_URL, unreachable } from '../testing'
+import { LOANS, newLoan, REFUSED, renderAt, UNCHECKED } from './loanTesting'
 
 const REASON = 'The amount you are trying to borrow exceeds the max amount!'
 

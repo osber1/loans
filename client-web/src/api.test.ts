@@ -2,7 +2,8 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { loan, loans, me, postpone, register, takeLoan } from './api'
 import { ApiError } from './http'
 import {
-  bearer, CLIENT, ISSUER, json, newTokens, openAddress, requestKey, storeTokens, stubFetch, TOKEN_URL, unreachable,
+  bearer, CLIENT, ISSUER, json, laterAnswer, newTokens, openAddress, requestKey, storeTokens, stubFetch, TOKEN_URL,
+  unreachable,
 } from './testing'
 
 const LOANS = '/api/v1/me/loans'
@@ -141,18 +142,16 @@ test.each([
 })
 
 test('a 401 that arrives after another call renewed the token does not renew it again', async () => {
-  let refuseLate!: (response: Response) => void
+  const { answer, give } = laterAnswer()
   const { requests } = stubFetch({
-    '/api/v1/me': (request) => bearer(request) === 'Bearer access-2'
-      ? json(200, CLIENT)
-      : new Promise((resolve) => { refuseLate = resolve }),
+    '/api/v1/me': (request) => bearer(request) === 'Bearer access-2' ? json(200, CLIENT) : answer(),
     [LOANS]: (request) => bearer(request) === 'Bearer access-2' ? json(200, []) : json(401, {}),
     [TOKEN_URL]: () => newTokens(2),
   })
   const client = me()
 
   await loans()
-  refuseLate(json(401, {}))
+  give(json(401, {}))
 
   expect(await client).toEqual(CLIENT)
   expect(requests(TOKEN_URL)).toHaveLength(1)

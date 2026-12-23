@@ -1,8 +1,8 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import type { Loan } from '../api'
-import { json, requestKey, unreachable } from '../testing'
-import { laterAnswer, LOANS, newLoan, REFUSED, renderAt, UNCHECKED } from './loanTesting'
+import { json, laterAnswer, requestKey, unreachable } from '../testing'
+import { LOANS, newLoan, REFUSED, renderAt, UNCHECKED } from './loanTesting'
 
 const LOAN = `${LOANS}/7`
 const EXTENSIONS = `${LOAN}/extensions`
