@@ -29,8 +29,9 @@ import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
 
-import feign.FeignException;
 import io.osvaldas.api.exceptions.ClientNotActiveException;
 import io.osvaldas.api.exceptions.NotFoundException;
 import io.osvaldas.api.exceptions.ValidationRuleException;
@@ -50,8 +51,6 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 @RequiredArgsConstructor
 public class LoanService {
-
-    private static final int SERVER_ERROR_FROM = 500;
 
     private final ClientService clientService;
 
@@ -135,11 +134,8 @@ public class LoanService {
     private RiskValidationResponse callRiskChecker(RiskValidationRequest request) {
         try {
             return riskCheckerClient.validate(request);
-        } catch (FeignException e) {
-            if (e.status() <= 0 || e.status() >= SERVER_ERROR_FROM) {
-                throw new RiskCheckerUnavailableException(e);
-            }
-            throw e;
+        } catch (ResourceAccessException | HttpServerErrorException e) {
+            throw new RiskCheckerUnavailableException(e);
         }
     }
 

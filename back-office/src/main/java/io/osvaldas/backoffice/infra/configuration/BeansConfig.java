@@ -10,7 +10,6 @@ import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DATES_WITH_ZONE_I
 import javax.sql.DataSource;
 
 import org.springframework.cache.annotation.EnableCaching;
-import org.springframework.cloud.openfeign.EnableFeignClients;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
@@ -22,8 +21,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 import io.osvaldas.api.loans.LoanResponse;
-import io.osvaldas.backoffice.domain.loans.RiskCheckerClient;
-import io.osvaldas.backoffice.domain.logins.KeycloakClient;
 import net.javacrumbs.shedlock.core.LockProvider;
 import net.javacrumbs.shedlock.provider.jdbctemplate.JdbcTemplateLockProvider;
 import net.javacrumbs.shedlock.spring.annotation.EnableSchedulerLock;
@@ -32,7 +29,6 @@ import tools.jackson.databind.json.JsonMapper;
 @EnableCaching
 @EnableScheduling
 @Configuration
-@EnableFeignClients(clients = {RiskCheckerClient.class, KeycloakClient.class})
 @EnableSchedulerLock(defaultLockAtMostFor = "PT30S")
 public class BeansConfig {
 

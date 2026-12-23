@@ -13,8 +13,10 @@ import java.util.function.Consumer;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
-import feign.FeignException;
 import io.osvaldas.backoffice.domain.logins.KeycloakClient.Login;
 import io.osvaldas.backoffice.infra.configuration.KeycloakProperties;
 import io.osvaldas.backoffice.repositories.entities.Client;
@@ -65,10 +67,11 @@ public class LoginService {
     private String createLogin(String token, Client client) {
         try {
             ResponseEntity<Void> created = keycloak.createLogin(token, LoginRequest.newLogin(client, CHOOSE_PASSWORD));
-            return StringUtils.getFilename(created.getHeaders().getFirst(LOCATION));
-        } catch (FeignException.Conflict e) {
+            return Optional.ofNullable(StringUtils.getFilename(created.getHeaders().getFirst(LOCATION)))
+                .orElseThrow(() -> new RestClientException("The answer has no address of the new login"));
+        } catch (HttpClientErrorException.Conflict e) {
             return findLogin(token, client.getId()).orElseThrow(() -> e);
-        } catch (FeignException.BadRequest _) {
+        } catch (HttpClientErrorException.BadRequest _) {
             throw new LoginDetailsRefusedException();
         }
     }
@@ -76,7 +79,7 @@ public class LoginService {
     private void updateDetails(String token, String id, LoginRequest details) {
         try {
             keycloak.updateLogin(token, id, details);
-        } catch (FeignException.BadRequest _) {
+        } catch (HttpClientErrorException.BadRequest _) {
             throw new LoginDetailsRefusedException();
         }
     }
@@ -90,14 +93,20 @@ public class LoginService {
             calls.accept("Bearer " + keycloak.getToken(
                 "Basic " + encodeBasicAuth(SERVICE_ACCOUNT, properties.getClientSecret(), UTF_8),
                 Map.of("grant_type", "client_credentials")).accessToken());
-        } catch (FeignException.Conflict _) {
+        } catch (HttpClientErrorException.Conflict _) {
             throw new EmailInUseException();
-        } catch (FeignException e) {
-            log.error("Keycloak call failed with status {} ({})", e.status(), rootType(e));
+        } catch (RestClientException e) {
+            log.error("Keycloak call failed with status {} ({})", status(e), rootType(e));
             throw new LoginServiceUnavailableException();
         } finally {
             permits.release();
         }
+    }
+
+    private static String status(RestClientException e) {
+        return e instanceof RestClientResponseException answer
+            ? String.valueOf(answer.getStatusCode().value())
+            : "unknown";
     }
 
     private static String rootType(Throwable e) {

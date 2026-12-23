@@ -3,14 +3,12 @@ logging:
     name: build/logs/back-office.log
 
 spring:
-  cloud:
-    openfeign:
-      client:
-        config:
-          risk-checker:
-            read-timeout: 500
-          keycloak:
-            read-timeout: 500
+  http:
+    serviceclient:
+      risk-checker:
+        read-timeout: 500ms
+      keycloak:
+        read-timeout: 500ms
 
 management:
   tracing:
