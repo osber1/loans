@@ -139,7 +139,6 @@ div.error {
   }
 }
 
-.actions {
 a.button {
   display: inline-block;
   text-decoration: none;
@@ -242,6 +241,8 @@ a.button {
 
 h1:focus {
   outline: none;
+}
+
 .announcement {
   margin: 16px 0 0;
 }
