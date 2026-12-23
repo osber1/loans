@@ -43,7 +43,6 @@ Back-office accepts only requests with a token from [Keycloak](http://localhost:
 valid token the answer is 401, without the role 403. `guest` / `guest` is a user without the role.
 
 These work without a login: registering a client, the activation pages, Swagger UI, `/login-demo.html` and the actuator.
-With the `k8s` profile everything is open, because Kubernetes has no Keycloak yet.
 
 To see how a login with Keycloak works, open the [step by step login page](http://localhost:8080/login-demo.html).
 
@@ -75,8 +74,6 @@ The scenarios need the whole stack, so they are not part of `check` or CI. Start
 | `acceptance.baseUri`     | `ACCEPTANCE_BASE_URI`     | `http://localhost:8080` |
 | `acceptance.mailpitUri`  | `ACCEPTANCE_MAILPIT_URI`  | `http://localhost:8025` |
 | `acceptance.keycloakUri` | `ACCEPTANCE_KEYCLOAK_URI` | `http://localhost:8180` |
-
-Set `acceptance.keycloakUri` to `none` to run without a login, as on Kubernetes.
 
 The HTML report is written to `acceptance-tests/build/reports/cucumber/cucumber.html`.
 

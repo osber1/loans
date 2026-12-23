@@ -185,6 +185,11 @@ class SecuritySpec extends AbstractControllerSpec {
             response.getHeader(WWW_AUTHENTICATE) == null
     }
 
+    void 'should tell the login demo page where Keycloak is'() {
+        expect:
+            readJson('/.well-known/oauth-protected-resource').authorization_servers == [ISSUER]
+    }
+
     void 'should let Swagger UI log in with the code flow and PKCE'() {
         when:
             Map<String, ?> description = readJson('/v3/api-docs')

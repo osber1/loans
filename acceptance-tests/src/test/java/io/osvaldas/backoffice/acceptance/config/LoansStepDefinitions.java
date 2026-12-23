@@ -28,8 +28,6 @@ public class LoansStepDefinitions {
 
     private static final String KEYCLOAK_URI = configured("acceptance.keycloakUri", "ACCEPTANCE_KEYCLOAK_URI", "http://localhost:8180");
 
-    private static final String NO_LOGIN = "none";
-
     private static final int EMAIL_ATTEMPTS = 20;
 
     private static final long EMAIL_POLL_MILLIS = 500;
@@ -165,7 +163,7 @@ public class LoansStepDefinitions {
     }
 
     private static RequestSpecification adminRequest() {
-        return KEYCLOAK_URI.equals(NO_LOGIN) ? request() : request().auth().oauth2(adminToken());
+        return request().auth().oauth2(adminToken());
     }
 
     private static String adminToken() {
