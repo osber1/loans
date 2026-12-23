@@ -5,9 +5,16 @@ import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
 
+import java.sql.SQLException;
+import java.sql.SQLTransientConnectionException;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.stream.Stream;
 
+import org.hibernate.TransactionException;
+import org.springframework.core.NestedRuntimeException;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
@@ -15,6 +22,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.orm.jpa.JpaSystemException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -42,6 +51,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     static final String DOWNSTREAM_UNAVAILABLE = "A downstream service is unavailable. Try again later.";
 
+    static final String DATABASE_UNAVAILABLE = "The database is unavailable. Try again later.";
+
+    /** Connection exceptions, and the server shutting down, crashing or starting up. */
+    private static final List<String> CONNECTION_FAILURE_STATES = List.of("08", "57P");
+
     @ExceptionHandler(ApiRequestException.class)
     public ProblemDetail handleApiRequestException(ApiRequestException e) {
         return problem(e.getHttpStatus(), e.getMessage(), e);
@@ -62,6 +76,16 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return e.status() > 0
             ? problem(BAD_GATEWAY, DOWNSTREAM_ERROR, e)
             : problem(SERVICE_UNAVAILABLE, DOWNSTREAM_UNAVAILABLE, e);
+    }
+
+    @ExceptionHandler({
+        CannotCreateTransactionException.class,
+        DataAccessResourceFailureException.class,
+        JpaSystemException.class
+    })
+    public ProblemDetail handleDatabaseFailure(NestedRuntimeException e) {
+        rethrowUnlessDatabaseUnavailable(e);
+        return problem(SERVICE_UNAVAILABLE, DATABASE_UNAVAILABLE, e);
     }
 
     @Override
@@ -85,6 +109,32 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 .map(error -> result.getMethodParameter().getParameterName() + ": " + error.getDefaultMessage()))
             .toList();
         return withErrors(super.handleHandlerMethodValidationException(e, headers, status, request), errors);
+    }
+
+    /**
+     * The same exception types also cover other failures, such as a full disk or Redis being down. Rethrowing makes Spring
+     * fall back to the default error response for them.
+     */
+    protected static void rethrowUnlessDatabaseUnavailable(NestedRuntimeException e) {
+        if (!(e instanceof CannotCreateTransactionException) && !isConnectionFailure(e)) {
+            throw e;
+        }
+    }
+
+    private static boolean isConnectionFailure(NestedRuntimeException e) {
+        return Stream.<Throwable>iterate(e, Objects::nonNull, Throwable::getCause)
+            .anyMatch(ApiExceptionHandler::meansLostConnection);
+    }
+
+    private static boolean meansLostConnection(Throwable cause) {
+        return switch (cause) {
+            case SQLTransientConnectionException _ -> true;
+            case SQLException sql -> sql.getSQLState() != null
+                && CONNECTION_FAILURE_STATES.stream().anyMatch(sql.getSQLState()::startsWith);
+            // A rollback fails only on a lost connection, and its exception hides the original one
+            case TransactionException transaction -> transaction.getCause() instanceof SQLException;
+            default -> false;
+        };
     }
 
     private static ResponseEntity<Object> withErrors(ResponseEntity<Object> response, List<String> errors) {

@@ -22,6 +22,10 @@ final class ActivationPages {
         <p>Please contact us for help.</p>
         """);
 
+    static final String UNAVAILABLE_PAGE = page("Please try again later", """
+        <p>We have a temporary problem on our side. Open the link from your activation email again in a few minutes.</p>
+        """);
+
     private static final String LAYOUT = """
         <!doctype html>
         <html lang="en">

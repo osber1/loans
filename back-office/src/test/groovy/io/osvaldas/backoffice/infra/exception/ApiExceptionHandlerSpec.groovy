@@ -4,8 +4,18 @@ import static org.springframework.http.HttpStatus.BAD_GATEWAY
 import static org.springframework.http.HttpStatus.CONFLICT
 import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE
 
+import java.sql.SQLException
+import java.sql.SQLTransientConnectionException
+
+import org.hibernate.TransactionException
+import org.springframework.core.NestedRuntimeException
+import org.springframework.dao.DataAccessResourceFailureException
 import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.data.redis.RedisConnectionFailureException
 import org.springframework.http.ProblemDetail
+import org.springframework.jdbc.CannotGetJdbcConnectionException
+import org.springframework.orm.jpa.JpaSystemException
+import org.springframework.transaction.CannotCreateTransactionException
 
 import feign.FeignException
 import io.osvaldas.backoffice.AbstractSpec
@@ -47,6 +57,45 @@ class ApiExceptionHandlerSpec extends AbstractSpec {
             500         || BAD_GATEWAY
             400         || BAD_GATEWAY
             -1          || SERVICE_UNAVAILABLE
+    }
+
+    void 'should map #type.simpleName caused by #cause to service unavailable'() {
+        when:
+            ProblemDetail problem = handler.handleDatabaseFailure(databaseFailure(type, cause))
+        then:
+            problem.status == SERVICE_UNAVAILABLE.value()
+            problem.detail == ApiExceptionHandler.DATABASE_UNAVAILABLE
+        where:
+            type                               | cause
+            CannotCreateTransactionException   | new SQLTransientConnectionException('timed out')
+            CannotGetJdbcConnectionException   | new SQLTransientConnectionException('timed out')
+            DataAccessResourceFailureException | new SQLException('connection failure', '08006')
+            DataAccessResourceFailureException | new SQLException('admin shutdown', '57P01')
+            JpaSystemException                 | new SQLException('admin shutdown', '57P01')
+            JpaSystemException                 | new TransactionException('rollback', new SQLException('closed'))
+    }
+
+    void 'should leave #type.simpleName caused by #cause to the default error handling'() {
+        given:
+            NestedRuntimeException exception = databaseFailure(type, cause)
+        when:
+            handler.handleDatabaseFailure(exception)
+        then:
+            NestedRuntimeException e = thrown()
+            e.is(exception)
+        where:
+            type                               | cause
+            RedisConnectionFailureException    | new ConnectException('refused')
+            DataAccessResourceFailureException | new SQLException('disk full', '53100')
+            JpaSystemException                 | new SQLException('internal error', 'XX000')
+            JpaSystemException                 | new SQLException('no state')
+            JpaSystemException                 | new TransactionException('marked for rollback')
+    }
+
+    private static NestedRuntimeException databaseFailure(Class type, Exception cause) {
+        type == JpaSystemException
+            ? new JpaSystemException(new RuntimeException(cause))
+            : type.newInstance('failed', cause)
     }
 
 }

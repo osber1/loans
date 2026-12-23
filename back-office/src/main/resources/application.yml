@@ -16,6 +16,8 @@ spring:
     password: root
     hikari:
       auto-commit: false
+      connection-timeout: 3000
+      validation-timeout: 1000
       data-source-properties:
         # The detail of a constraint violation has personal data, which would end up in the traces
         logServerErrorDetail: false
