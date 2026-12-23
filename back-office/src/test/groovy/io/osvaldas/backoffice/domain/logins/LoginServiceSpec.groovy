@@ -12,6 +12,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import static com.github.tomakehurst.wiremock.client.WireMock.put
 import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
 import static com.github.tomakehurst.wiremock.client.WireMock.serverError
+import static com.github.tomakehurst.wiremock.client.WireMock.temporaryRedirect
 import static com.github.tomakehurst.wiremock.client.WireMock.unauthorized
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import static com.github.tomakehurst.wiremock.http.Fault.CONNECTION_RESET_BY_PEER
@@ -27,6 +28,8 @@ import java.util.concurrent.Semaphore
 
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
+
+import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder
 
 import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.Logger
@@ -49,6 +52,11 @@ class LoginServiceSpec extends AbstractControllerSpec {
 
     static final List<String> LOGGERS =
         ['io.osvaldas', 'feign', 'org.springframework.cloud.openfeign', 'org.springframework.web']
+
+    static final ResponseDefinitionBuilder REFUSED_EMAIL = badRequest()
+        .withBody(/{"errorMessage":"error-invalid-email","params":["email","${CLIENT_EMAIL}"]}/)
+
+    static final ResponseDefinitionBuilder UNEXPECTED_JSON = okJson(/["${CLIENT_EMAIL}"]/)
 
     static final Closure<Void> CREATE = { LoginService service, Client client -> service.create(client) }
 
@@ -145,8 +153,25 @@ class LoginServiceSpec extends AbstractControllerSpec {
                 [['gives no answer', aResponse().withFault(CONNECTION_RESET_BY_PEER)],
                  ['fails', serverError()],
                  ['refuses the secret or token', unauthorized()],
+                 ['redirects', temporaryRedirect('/elsewhere')],
                  ['is too slow', aResponse().withStatus(200).withFixedDelay(2000)]],
             ].combinations()
+    }
+
+    void 'should report Keycloak as unavailable when the answer of #path is #answer'() {
+        given:
+            wireMock.stubFor(call.willReturn(okJson(answer)))
+        when:
+            loginService.create(activeClientWithId)
+        then:
+            LoginServiceUnavailableException e = thrown()
+            e.cause == null
+        where:
+            path                | call                                      | answer
+            KEYCLOAK_TOKEN_PATH | post(urlPathEqualTo(KEYCLOAK_TOKEN_PATH)) | '{"access_token":'
+            KEYCLOAK_TOKEN_PATH | post(urlPathEqualTo(KEYCLOAK_TOKEN_PATH)) | '[]'
+            LOGINS_PATH         | get(urlPathEqualTo(LOGINS_PATH))          | '<html>'
+            CLIENT_ROLE_PATH    | get(urlPathEqualTo(CLIENT_ROLE_PATH))     | '"client"'
     }
 
     void 'should leave Keycloak alone when a client without a login is #action'() {
@@ -219,10 +244,9 @@ class LoginServiceSpec extends AbstractControllerSpec {
             'break'   | { throw new IllegalStateException('failed') }
     }
 
-    void 'should log neither personal data nor secrets on #exceptionType.simpleName'() {
+    void 'should log neither personal data nor secrets when the failure is #failure'() {
         given:
-            wireMock.stubFor(call.willReturn(badRequest()
-                .withBody(/{"errorMessage":"error-invalid-email","params":["email","${CLIENT_EMAIL}"]}/)))
+            wireMock.stubFor(call.willReturn(answer))
         and:
             ListAppender<ILoggingEvent> logged = new ListAppender<>().tap { start() }
             List<Logger> loggers = LOGGERS.collect { LoggerFactory.getLogger(it) as Logger }
@@ -234,13 +258,14 @@ class LoginServiceSpec extends AbstractControllerSpec {
             loginService.create(activeClientWithId)
         then:
             ApiRequestException e = thrown()
-            e.class == exceptionType
+            e.class == (failure ? LoginServiceUnavailableException : LoginDetailsRefusedException)
             !e.message.contains(CLIENT_EMAIL)
         and:
             String log = logged.list
                 .collect { it.formattedMessage + ThrowableProxyUtil.asString(it.throwableProxy) }
                 .join('\n')
-            log.contains('Keycloak call failed with status 400 (BadRequest)') == logsFailure
+            log.contains('Keycloak call failed') == (failure != null)
+            failure == null || log.contains(failure)
             [CLIENT_EMAIL, SURNAME, SECRET, SERVICE_ACCOUNT_TOKEN].every { !log.contains(it) }
         cleanup:
             loggers.each {
@@ -248,9 +273,10 @@ class LoginServiceSpec extends AbstractControllerSpec {
                 it.level = null
             }
         where:
-            call                                     || exceptionType                    | logsFailure
-            post(urlPathEqualTo(LOGINS_PATH))        || LoginDetailsRefusedException     | false
-            put(urlPathEqualTo(PASSWORD_EMAIL_PATH)) || LoginServiceUnavailableException | true
+            call                                     | answer          || failure
+            post(urlPathEqualTo(LOGINS_PATH))        | REFUSED_EMAIL   || null
+            put(urlPathEqualTo(PASSWORD_EMAIL_PATH)) | REFUSED_EMAIL   || 'status 400 (BadRequest)'
+            get(urlPathEqualTo(LOGINS_PATH))         | UNEXPECTED_JSON || '(MismatchedInputException)'
     }
 
     void 'should not show the secret on #uri'() {
@@ -260,7 +286,7 @@ class LoginServiceSpec extends AbstractControllerSpec {
             String content = mockMvc.perform(getPage(uri)).andReturn().response.contentAsString
         then:
             content.contains(setting)
-            [CLIENT_EMAIL, SECRET, SERVICE_ACCOUNT_TOKEN].every { !content.contains(it) }
+            [CLIENT_EMAIL, SECRET, SERVICE_ACCOUNT_TOKEN, LOGIN_ID].every { !content.contains(it) }
         where:
             uri                     | setting
             '/actuator/env'         | 'keycloak.client-secret'

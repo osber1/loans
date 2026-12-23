@@ -1,6 +1,9 @@
 package io.osvaldas.backoffice.infra.tracing
 
 import static com.github.tomakehurst.wiremock.client.WireMock.badRequest
+import static com.github.tomakehurst.wiremock.client.WireMock.get
+import static com.github.tomakehurst.wiremock.client.WireMock.noContent
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson
 import static com.github.tomakehurst.wiremock.client.WireMock.put
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import static io.opentelemetry.api.trace.SpanKind.CLIENT
@@ -110,10 +113,10 @@ class QueryTracingSpec extends AbstractControllerSpec {
             hasNoPersonalData(spans)
     }
 
-    void 'should export the calls to Keycloak without personal data or the token'() {
+    void 'should export the calls to Keycloak without personal data or the token when one #problem'() {
         given:
             clientRepository.save(activeClientWithId)
-            wireMock.stubFor(put(urlPathEqualTo(PASSWORD_EMAIL_PATH)).willReturn(badRequest().withBody(CLIENT_EMAIL)))
+            wireMock.stubFor(call.willReturn(answer))
         when:
             MockHttpServletResponse response = mockMvc.perform(post('/api/v1/clients/{id}/login-email', CLIENT_ID))
                 .andReturn().response
@@ -121,11 +124,18 @@ class QueryTracingSpec extends AbstractControllerSpec {
             response.status == SERVICE_UNAVAILABLE.value()
         and:
             List<SpanData> spans = spanExporter.finishedSpanItems
-            spans.count { it.kind == CLIENT && it.name.startsWith('HTTP ') } == 6
+            List<SpanData> calls = spans.findAll { it.kind == CLIENT && it.name =~ /(?i)^http / }
+            calls.size() == count
+            calls.every { !describe(it).contains(CLIENT_ID) && !describe(it).contains(LOGIN_ID) }
             hasNoPersonalData(spans)
             spans.every {
                 !describe(it).contains(SERVICE_ACCOUNT_TOKEN) && !describe(it).contains('back-office-secret')
             }
+        where:
+            problem         | call                                     | answer                             || count
+            'is refused'    | put(urlPathEqualTo(PASSWORD_EMAIL_PATH)) | badRequest().withBody(CLIENT_EMAIL) || 6
+            'is too slow'   | put(urlPathEqualTo(PASSWORD_EMAIL_PATH)) | noContent().withFixedDelay(2000)   || 6
+            'is unreadable' | get(urlPathEqualTo(LOGINS_PATH))         | okJson(/["${CLIENT_EMAIL}"]/)       || 2
     }
 
     private static boolean hasNoPersonalData(List<SpanData> spans) {

@@ -2,7 +2,14 @@ package io.osvaldas.backoffice.infra.rest.loans
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import static com.github.tomakehurst.wiremock.client.WireMock.containing
+import static com.github.tomakehurst.wiremock.client.WireMock.notFound
+import static com.github.tomakehurst.wiremock.client.WireMock.ok
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson
+import static com.github.tomakehurst.wiremock.client.WireMock.serverError
+import static com.github.tomakehurst.wiremock.client.WireMock.serviceUnavailable
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
+import static com.github.tomakehurst.wiremock.http.Fault.CONNECTION_RESET_BY_PEER
+import static com.github.tomakehurst.wiremock.http.Fault.MALFORMED_RESPONSE_CHUNK
 import static io.osvaldas.api.clients.Status.ACTIVE
 import static io.osvaldas.api.clients.Status.DELETED
 import static io.osvaldas.api.clients.Status.INACTIVE
@@ -17,7 +24,6 @@ import static org.springframework.http.HttpStatus.BAD_GATEWAY
 import static org.springframework.http.HttpStatus.BAD_REQUEST
 import static org.springframework.http.HttpStatus.NOT_FOUND
 import static org.springframework.http.HttpStatus.OK
-import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE
 import static org.springframework.http.MediaType.APPLICATION_JSON
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
@@ -178,12 +184,12 @@ class LoansControllerSpec extends AbstractControllerSpec {
             clientRepository.findById(CLIENT_ID).get().version == clientVersion
     }
 
-    void 'should keep the loan to be evaluated later and accept the request when risk checker is unavailable'() {
+    void 'should keep the loan to be evaluated later and accept the request when risk checker #problem'() {
         given:
             clientRepository.save(activeClientWithId)
         and:
             wireMock.stubFor(WireMock.post(urlPathEqualTo('/api/v1/validation'))
-                .willReturn(aResponse().withStatus(SERVICE_UNAVAILABLE.value())))
+                .willReturn(answer))
         when:
             MockHttpServletResponse response = postLoanRequest(loanRequest, CLIENT_ID)
         then:
@@ -192,6 +198,11 @@ class LoansControllerSpec extends AbstractControllerSpec {
             LoanResponse loanResponse = objectMapper.readValue(response.contentAsString, LoanResponse)
             loanResponse.status() == NOT_EVALUATED
             loanRepository.findById(loanResponse.id()).get().status == NOT_EVALUATED
+        where:
+            problem           | answer
+            'fails'           | serverError()
+            'is unavailable'  | serviceUnavailable()
+            'gives no answer' | aResponse().withFault(CONNECTION_RESET_BY_PEER)
     }
 
     void 'should keep the loan to be evaluated later when risk checker does not answer in time'() {
@@ -211,18 +222,26 @@ class LoansControllerSpec extends AbstractControllerSpec {
             loanRepository.findAll()*.status == [NOT_EVALUATED]
     }
 
-    void 'should answer bad gateway and keep the loan when risk checker rejects the request itself'() {
+    void 'should answer bad gateway and keep the loan when risk checker #problem'() {
         given:
             clientRepository.save(activeClientWithId)
         and:
             wireMock.stubFor(WireMock.post(urlPathEqualTo('/api/v1/validation'))
-                .willReturn(aResponse().withStatus(BAD_REQUEST.value())))
+                .willReturn(answer))
         when:
             MockHttpServletResponse response = postLoanRequest(loanRequest, CLIENT_ID)
         then:
             response.status == BAD_GATEWAY.value()
+            response.contentAsString.contains('A downstream service failed to process the request. Try again later.')
         and:
             loanRepository.findAll()*.status == [NOT_EVALUATED]
+        where:
+            problem                      | answer
+            'rejects the request itself' | aResponse().withStatus(BAD_REQUEST.value())
+            'does not know the address'  | notFound()
+            'sends broken JSON'          | okJson('{"success":')
+            'sends a page'               | ok('<html>').withHeader(CONTENT_TYPE, 'text/html')
+            'stops while answering'      | aResponse().withFault(MALFORMED_RESPONSE_CHUNK)
     }
 
     private Loan saveClientWithPostponedLoan() {
