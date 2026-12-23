@@ -68,7 +68,7 @@ public class LoginService {
             return StringUtils.getFilename(created.getHeaders().getFirst(LOCATION));
         } catch (FeignException.Conflict e) {
             return findLogin(token, client.getId()).orElseThrow(() -> e);
-        } catch (FeignException.BadRequest e) {
+        } catch (FeignException.BadRequest _) {
             throw new LoginDetailsRefusedException();
         }
     }
@@ -76,7 +76,7 @@ public class LoginService {
     private void updateDetails(String token, String id, LoginRequest details) {
         try {
             keycloak.updateLogin(token, id, details);
-        } catch (FeignException.BadRequest e) {
+        } catch (FeignException.BadRequest _) {
             throw new LoginDetailsRefusedException();
         }
     }
@@ -90,7 +90,7 @@ public class LoginService {
             calls.accept("Bearer " + keycloak.getToken(
                 "Basic " + encodeBasicAuth(SERVICE_ACCOUNT, properties.getClientSecret(), UTF_8),
                 Map.of("grant_type", "client_credentials")).accessToken());
-        } catch (FeignException.Conflict e) {
+        } catch (FeignException.Conflict _) {
             throw new EmailInUseException();
         } catch (FeignException e) {
             log.error("Keycloak call failed with status {} ({})", e.status(), rootType(e));

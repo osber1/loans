@@ -86,8 +86,7 @@ public class ClientService {
 
     @Transactional(propagation = MANDATORY)
     public Client getClientForUpdate(String id) {
-        return clientRepository.findForUpdateById(id)
-            .orElseThrow(() -> new NotFoundException(CLIENT_NOT_FOUND.formatted(id)));
+        return findClientForUpdate(id);
     }
 
     @Transactional
@@ -118,7 +117,7 @@ public class ClientService {
 
     @Transactional
     public void sendLoginEmail(String id) {
-        Client client = getClientForUpdate(id);
+        Client client = findClientForUpdate(id);
         if (ACTIVE != client.getStatus()) {
             throw new ClientNotActiveException(CLIENT_NOT_ACTIVE);
         }
@@ -174,6 +173,11 @@ public class ClientService {
 
     private Client findClient(String id) {
         return clientRepository.findById(id)
+            .orElseThrow(() -> new NotFoundException(CLIENT_NOT_FOUND.formatted(id)));
+    }
+
+    private Client findClientForUpdate(String id) {
+        return clientRepository.findForUpdateById(id)
             .orElseThrow(() -> new NotFoundException(CLIENT_NOT_FOUND.formatted(id)));
     }
 
