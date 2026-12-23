@@ -107,6 +107,7 @@ a {
   border-radius: 8px;
   color: var(--heading);
   font: inherit;
+  font-weight: 400;
 }
 
 .field input[aria-invalid='true'] {

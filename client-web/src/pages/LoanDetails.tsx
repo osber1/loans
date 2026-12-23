@@ -31,14 +31,14 @@ export function LoanDetails({ id }: { id: number }) {
 }
 
 function Details({ loan }: { loan: Loan }) {
-  const { returnDate, interestRate } = currentTerms(loan)
+  const terms = currentTerms(loan)
   return (
     <dl className="details">
       <dt>Amount</dt><dd>{formatAmount(loan.amount)}</dd>
-      <dt>Interest</dt><dd>{interestRate === null ? '–' : `${interestRate} %`}</dd>
+      <dt>Interest</dt><dd>{terms ? `${terms.interestRate} %` : '–'}</dd>
       <dt>Months</dt><dd>{loan.termInMonths}</dd>
       <dt>Taken on</dt><dd>{formatDate(loan.createdAt)}</dd>
-      <dt>Return date</dt><dd>{returnDate ? formatDate(returnDate) : '–'}</dd>
+      <dt>Return date</dt><dd>{terms ? formatDate(terms.returnDate) : '–'}</dd>
       <dt>Status</dt><dd>{STATUS_TEXT[loan.status]}</dd>
     </dl>
   )

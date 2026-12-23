@@ -13,8 +13,8 @@ export function newLoan(changes: Partial<Loan> = {}): Loan {
   }
 }
 
-export const UNCHECKED = { status: 'NOT_EVALUATED', interestRate: null, returnDate: null } as const
-export const REFUSED = { ...UNCHECKED, status: 'REJECTED' } as const
+export const UNCHECKED = { status: 'NOT_EVALUATED' } as const
+export const REFUSED = { status: 'REJECTED' } as const
 
 export function renderAt(address: string, answers: Parameters<typeof stubFetch>[0]) {
   sessionStorage.clear()

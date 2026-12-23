@@ -28,12 +28,12 @@ function LoanList({ loans }: { loans: Loan[] }) {
 }
 
 function LoanLink({ loan }: { loan: Loan }) {
-  const { returnDate } = currentTerms(loan)
+  const terms = currentTerms(loan)
   return (
     <a href={`#/loans/${loan.id}`}>
       <strong>{formatAmount(loan.amount)}</strong>{' '}
       <span>{STATUS_TEXT[loan.status]}</span>{' '}
-      {returnDate && <span>Return by {formatDate(returnDate)}</span>}
+      {terms && <span>Return by {formatDate(terms.returnDate)}</span>}
     </a>
   )
 }

@@ -14,8 +14,14 @@ export function postponesByTime({ loanPostpones }: Loan) {
   return loanPostpones.toSorted((a, b) => Date.parse(a.returnDate) - Date.parse(b.returnDate))
 }
 
-/** A postpone leaves the loan's own date and interest as they were, so the last postpone has the current ones. */
-export function currentTerms(loan: Loan): Pick<Loan, 'returnDate' | 'interestRate'> {
+/**
+ * A postpone leaves the loan's own date and interest as they were, so the last postpone has the current ones.
+ * Undefined: the client doesn't have the money, although the API sends a date and interest.
+ */
+export function currentTerms(loan: Loan): Pick<Loan, 'returnDate' | 'interestRate'> | undefined {
+  if (loan.status === 'NOT_EVALUATED' || loan.status === 'REJECTED') {
+    return undefined
+  }
   return postponesByTime(loan).at(-1) ?? loan
 }
 

@@ -19,12 +19,11 @@ export type Client = {
 export type Loan = {
   id: number
   amount: number
-  /** Null until the loan is open. */
-  interestRate: number | null
+  interestRate: number
   termInMonths: number
   status: 'OPEN' | 'NOT_EVALUATED' | 'REJECTED' | 'CLOSED'
-  /** The first return date, null until the loan is open. Later dates are in `loanPostpones`. */
-  returnDate: string | null
+  /** The first return date, also set when the loan is refused. Later dates are in `loanPostpones`. */
+  returnDate: string
   createdAt: string
   loanPostpones: Postpone[]
 }
