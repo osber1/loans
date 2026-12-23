@@ -1,6 +1,7 @@
 package io.osvaldas.backoffice.infra.exception;
 
 import static io.osvaldas.api.util.ExceptionMessages.CLIENT_ALREADY_EXIST;
+import static io.osvaldas.api.util.ExceptionMessages.LOGIN_SERVICE_UNAVAILABLE;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
@@ -62,8 +63,6 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     static final String ROLE_MISSING = "Your account doesn't have the role this needs.";
 
-    static final String LOGIN_UNAVAILABLE = "The login service is unavailable. Try again later.";
-
     private static final List<String> CONNECTION_FAILURE_STATES = List.of("08", "57P");
 
     @ExceptionHandler(ApiRequestException.class)
@@ -105,7 +104,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(AuthenticationServiceException.class)
     public ProblemDetail handleAuthenticationServiceException(AuthenticationServiceException e) {
-        return problem(SERVICE_UNAVAILABLE, LOGIN_UNAVAILABLE, e);
+        return problem(SERVICE_UNAVAILABLE, LOGIN_SERVICE_UNAVAILABLE, e);
     }
 
     @ExceptionHandler(AccessDeniedException.class)

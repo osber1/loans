@@ -23,6 +23,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 import io.osvaldas.api.loans.LoanResponse;
 import io.osvaldas.backoffice.domain.loans.RiskCheckerClient;
+import io.osvaldas.backoffice.domain.logins.KeycloakClient;
 import net.javacrumbs.shedlock.core.LockProvider;
 import net.javacrumbs.shedlock.provider.jdbctemplate.JdbcTemplateLockProvider;
 import net.javacrumbs.shedlock.spring.annotation.EnableSchedulerLock;
@@ -31,7 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
 @EnableCaching
 @EnableScheduling
 @Configuration
-@EnableFeignClients(clients = RiskCheckerClient.class)
+@EnableFeignClients(clients = {RiskCheckerClient.class, KeycloakClient.class})
 @EnableSchedulerLock(defaultLockAtMostFor = "PT30S")
 public class BeansConfig {
 

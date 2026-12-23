@@ -10,6 +10,9 @@ risk:
   checker:
     url: http://risk-checker:8081
 
+keycloak:
+  url: http://keycloak:8080
+
 management:
   opentelemetry:
     tracing:

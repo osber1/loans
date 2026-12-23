@@ -129,6 +129,7 @@ class SecuritySpec extends AbstractControllerSpec {
             PUT    | PROTECTED_URI
             GET    | '/api/v1/clients/id'
             DELETE | '/api/v1/clients/id'
+            POST   | '/api/v1/clients/id/login-email'
             GET    | '/api/v1/clients/status'
             DELETE | '/api/v1/clients/id/activation'
             GET    | '/api/v1/loans'
