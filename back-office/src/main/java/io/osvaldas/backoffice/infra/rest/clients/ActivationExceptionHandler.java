@@ -53,19 +53,17 @@ public class ActivationExceptionHandler extends ApiExceptionHandler {
         };
     }
 
-    @ExceptionHandler(produces = TEXT_HTML_VALUE)
-    public ResponseEntity<String> showLinkPage(MissingServletRequestParameterException e) {
+    @ExceptionHandler(produces = TEXT_HTML_VALUE, value = {
+        MissingServletRequestParameterException.class,
+        InvalidParameterException.class
+    })
+    public ResponseEntity<String> showLinkPage(Exception e) {
         return page(BAD_REQUEST, INVALID_LINK_PAGE, e);
     }
 
     @ExceptionHandler(produces = TEXT_HTML_VALUE)
     public ResponseEntity<String> showLinkPage(OptimisticLockingFailureException e) {
         return page(CONFLICT, INVALID_LINK_PAGE, e);
-    }
-
-    @ExceptionHandler(produces = TEXT_HTML_VALUE)
-    public ResponseEntity<String> showLinkPage(InvalidParameterException e) {
-        return page(BAD_REQUEST, INVALID_LINK_PAGE, e);
     }
 
     @ExceptionHandler(produces = TEXT_HTML_VALUE, value = {
