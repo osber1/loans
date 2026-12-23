@@ -45,7 +45,9 @@ valid token the answer is 401, without the role 403. `guest` / `guest` is a user
 
 A client gets a login with the `client` role when they activate their account, and Keycloak emails them a link to choose a
 password. The link works for 24 hours. `POST /api/v1/clients/{id}/login-email` sends it again, and creates the login if there is
-none. Changing or deleting a client also changes their login or switches it off, so all of this needs Keycloak to be running.
+none. It also switches a login back on. Changing or deleting a client also changes their login or switches it off, so all of this
+needs Keycloak to be running. The email of a deleted client stays taken in Keycloak until staff change it with
+`PUT /api/v1/clients`.
 
 These work without a login: registering a client, the activation pages, Swagger UI, `/login-demo.html` and the actuator.
 

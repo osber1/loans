@@ -276,18 +276,22 @@ class ClientControllerSpec extends AbstractControllerSpec {
                 '{"email":"edited@mail.com","firstName":"editedName","lastName":"editedSurname"}')))
     }
 
-    void 'should not save a changed client when the email is used by another login'() {
+    void 'should not save a changed client when Keycloak answers #status to its login'() {
         given:
             clientRepository.save(activeClientWithId)
             keycloakFindsLogins()
-            wireMock.stubFor(stubPut(urlPathEqualTo(LOGIN_PATH)).willReturn(aResponse().withStatus(CONFLICT.value())))
+            wireMock.stubFor(stubPut(urlPathEqualTo(LOGIN_PATH)).willReturn(aResponse().withStatus(status.value())))
         when:
             MockHttpServletResponse response = send(put('/api/v1/clients'), VALID_UPDATE)
         then:
             response.status == BAD_REQUEST.value()
-            readProblem(response).detail == 'Another login already uses this email.'
+            readProblem(response).detail == detail
         and:
             clientRepository.findById(CLIENT_ID).get().email == CLIENT_EMAIL
+        where:
+            status      || detail
+            CONFLICT    || 'Another login already uses this email.'
+            BAD_REQUEST || "The login service doesn't accept this client's name or email."
     }
 
     void 'should save nothing when a client is #action while Keycloak is down'() {

@@ -1,5 +1,6 @@
 package io.osvaldas.backoffice.infra.rest.clients;
 
+import static io.osvaldas.backoffice.infra.rest.clients.ActivationPages.DETAILS_REFUSED_PAGE;
 import static io.osvaldas.backoffice.infra.rest.clients.ActivationPages.EMAIL_IN_USE_PAGE;
 import static io.osvaldas.backoffice.infra.rest.clients.ActivationPages.EXPIRED_LINK_PAGE;
 import static io.osvaldas.backoffice.infra.rest.clients.ActivationPages.INVALID_LINK_PAGE;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import io.osvaldas.api.exceptions.ApiRequestException;
 import io.osvaldas.backoffice.domain.clients.ActivationLinkExpiredException;
 import io.osvaldas.backoffice.domain.logins.EmailInUseException;
+import io.osvaldas.backoffice.domain.logins.LoginDetailsRefusedException;
 import io.osvaldas.backoffice.domain.logins.LoginServiceUnavailableException;
 import io.osvaldas.backoffice.infra.exception.ApiExceptionHandler;
 import lombok.extern.slf4j.Slf4j;
@@ -45,6 +47,7 @@ public class ActivationExceptionHandler extends ApiExceptionHandler {
         return switch (e) {
             case LoginServiceUnavailableException _ -> page(SERVICE_UNAVAILABLE, UNAVAILABLE_PAGE, e);
             case EmailInUseException _ -> page(BAD_REQUEST, EMAIL_IN_USE_PAGE, e);
+            case LoginDetailsRefusedException _ -> page(BAD_REQUEST, DETAILS_REFUSED_PAGE, e);
             case ActivationLinkExpiredException _ -> page(BAD_REQUEST, EXPIRED_LINK_PAGE, e);
             default -> page(BAD_REQUEST, INVALID_LINK_PAGE, e);
         };

@@ -80,7 +80,8 @@ public class ClientController {
 
     @PostMapping("clients/{id}/login-email")
     @ResponseStatus(NO_CONTENT)
-    @Operation(description = "Emails an active client a link to choose a password, and creates their login if there is none.")
+    @Operation(description = "Emails an active client a link to choose a password, and creates their login if there is none. "
+        + "It also switches a login back on.")
     public void sendLoginEmail(@PathVariable String id) {
         service.sendLoginEmail(id);
     }

@@ -1,6 +1,7 @@
 package io.osvaldas.backoffice.infra.rest.clients
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import static com.github.tomakehurst.wiremock.client.WireMock.badRequest
 import static com.github.tomakehurst.wiremock.client.WireMock.post
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import static com.github.tomakehurst.wiremock.client.WireMock.put
@@ -12,6 +13,7 @@ import static io.osvaldas.api.clients.Status.REGISTERED
 import static io.osvaldas.api.util.ExceptionMessages.ACTIVATION_LINK_INVALID
 import static io.osvaldas.backoffice.infra.rest.clients.ActivationPages.ACTIVATED_PAGE
 import static io.osvaldas.backoffice.infra.rest.clients.ActivationPages.CONFIRMATION_PAGE
+import static io.osvaldas.backoffice.infra.rest.clients.ActivationPages.DETAILS_REFUSED_PAGE
 import static io.osvaldas.backoffice.infra.rest.clients.ActivationPages.EMAIL_IN_USE_PAGE
 import static io.osvaldas.backoffice.infra.rest.clients.ActivationPages.EXPIRED_LINK_PAGE
 import static io.osvaldas.backoffice.infra.rest.clients.ActivationPages.INVALID_LINK_PAGE
@@ -191,11 +193,39 @@ class ClientActivationControllerSpec extends AbstractControllerSpec {
             clientRepository.findById(CLIENT_ID).get().status == REGISTERED
     }
 
+    void 'should activate nothing when Keycloak refuses the name, and activate once it is corrected'() {
+        given:
+            saveRegisteredClient(1)
+            wireMock.stubFor(post(urlPathEqualTo(LOGINS_PATH)).willReturn(badRequest()))
+        when:
+            MockHttpServletResponse refused = send(POST, CLIENT_ID, TOKEN, BROWSER_ACCEPT)
+        then:
+            refused.status == BAD_REQUEST.value()
+            refused.contentType.startsWith('text/html')
+            refused.contentAsString == DETAILS_REFUSED_PAGE
+            clientRepository.findById(CLIENT_ID).get().status == REGISTERED
+        when: 'staff correct the name'
+            keycloakAcceptsEverything()
+            clientService.updateClient(buildClient(CLIENT_ID, [] as Set, REGISTERED).tap {
+                firstName = 'Corrected'
+                version = 0
+            })
+            MockHttpServletResponse repeated = send(POST, CLIENT_ID, TOKEN, BROWSER_ACCEPT)
+        then:
+            repeated.status == OK.value()
+            clientRepository.findById(CLIENT_ID).get().status == ACTIVE
+    }
+
+    void 'should disable the button when the form is submitted'() {
+        expect:
+            CONFIRMATION_PAGE.contains(/<form method="post" onsubmit="this.querySelector('button').disabled = true">/)
+    }
+
     void 'should create one login when the button is selected twice'() {
         given:
             saveRegisteredClient(1)
             wireMock.stubFor(put(urlPathEqualTo(PASSWORD_EMAIL_PATH))
-                .willReturn(aResponse().withStatus(204).withFixedDelay(300)))
+                .willReturn(aResponse().withStatus(204).withFixedDelay(100)))
         when:
             List<CompletableFuture<MockHttpServletResponse>> responses = (1..2).collect {
                 supplyAsync { send(POST, CLIENT_ID, TOKEN, BROWSER_ACCEPT) }

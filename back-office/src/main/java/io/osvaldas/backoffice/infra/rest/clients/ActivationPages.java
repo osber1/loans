@@ -4,7 +4,7 @@ final class ActivationPages {
 
     static final String CONFIRMATION_PAGE = page("Activate your account", """
         <p>Select the button below to finish setting up your account.</p>
-        <form method="post"><button type="submit">Activate account</button></form>
+        <form method="post" onsubmit="this.querySelector('button').disabled = true"><button type="submit">Activate account</button></form>
         """);
 
     static final String ACTIVATED_PAGE = page("Your account is activated", """
@@ -24,6 +24,12 @@ final class ActivationPages {
 
     static final String EMAIL_IN_USE_PAGE = page("This email is already used", """
         <p>Your account hasn't been activated, because another account uses the same email address.</p>
+        <p>Please contact us for help.</p>
+        """);
+
+    static final String DETAILS_REFUSED_PAGE = page("We couldn't activate your account", """
+        <p>Your account hasn't been activated, because our login service doesn't accept your name or email address.
+        Trying again won't help.</p>
         <p>Please contact us for help.</p>
         """);
 

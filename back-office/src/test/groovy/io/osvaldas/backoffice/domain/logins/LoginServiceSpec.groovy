@@ -16,7 +16,14 @@ import static com.github.tomakehurst.wiremock.client.WireMock.unauthorized
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import static com.github.tomakehurst.wiremock.http.Fault.CONNECTION_RESET_BY_PEER
 import static com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED
+import static java.util.concurrent.TimeUnit.SECONDS
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get as getPage
+
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.Semaphore
 
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
@@ -27,6 +34,10 @@ import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.classic.spi.ThrowableProxyUtil
 import ch.qos.logback.core.read.ListAppender
 
+import feign.FeignException
+
+import io.osvaldas.api.exceptions.ApiRequestException
+import io.osvaldas.backoffice.infra.configuration.KeycloakProperties
 import io.osvaldas.backoffice.infra.rest.AbstractControllerSpec
 import io.osvaldas.backoffice.repositories.entities.Client
 
@@ -38,6 +49,10 @@ class LoginServiceSpec extends AbstractControllerSpec {
 
     static final List<String> LOGGERS =
         ['io.osvaldas', 'feign', 'org.springframework.cloud.openfeign', 'org.springframework.web']
+
+    static final Closure<Void> CREATE = { LoginService service, Client client -> service.create(client) }
+
+    static final Closure<Void> UPDATE = { LoginService service, Client client -> service.update(client) }
 
     @Autowired
     LoginService loginService
@@ -142,13 +157,71 @@ class LoginServiceSpec extends AbstractControllerSpec {
             wireMock.verify(0, postRequestedFor(urlPathEqualTo(LOGINS_PATH)))
         where:
             action         | change
-            'changed'      | { LoginService service, Client client -> service.update(client) }
+            'changed'      | UPDATE
             'switched off' | { LoginService service, Client client -> service.disable(client.id) }
     }
 
-    void 'should log neither personal data nor secrets when Keycloak refuses a login'() {
+    void 'should report the name or email as refused when Keycloak does not accept it for #login'() {
         given:
-            wireMock.stubFor(post(urlPathEqualTo(LOGINS_PATH)).willReturn(badRequest()
+            keycloakFindsLogins(logins)
+            wireMock.stubFor(refusedCall.willReturn(badRequest()))
+        when:
+            change(loginService, activeClientWithId)
+        then:
+            LoginDetailsRefusedException e = thrown()
+            e.message == "The login service doesn't accept this client's name or email."
+            e.cause == null
+        where:
+            login               | logins                | refusedCall                       | change
+            'a new login'       | '[]'                  | post(urlPathEqualTo(LOGINS_PATH)) | CREATE
+            'an existing login' | '[{"id":"login-id"}]' | put(urlPathEqualTo(LOGIN_PATH))   | CREATE
+            'a changed login'   | '[{"id":"login-id"}]' | put(urlPathEqualTo(LOGIN_PATH))   | UPDATE
+    }
+
+    void 'should report Keycloak as unavailable when it refuses to switch a login off'() {
+        given:
+            keycloakFindsLogins()
+            wireMock.stubFor(put(urlPathEqualTo(LOGIN_PATH)).willReturn(badRequest()))
+        when:
+            loginService.disable(CLIENT_ID)
+        then:
+            thrown(LoginServiceUnavailableException)
+    }
+
+    void 'should refuse a fifth operation at once, and take four again after they #end'() {
+        given:
+            Semaphore entered = new Semaphore(0)
+            Semaphore finish = new Semaphore(0)
+            KeycloakClient waitingKeycloak = [
+                getToken  : { String credentials, Map<String, ?> form ->
+                    entered.release()
+                    finish.tryAcquire(10, SECONDS)
+                    answer()
+                },
+                findLogins: { String token, String username -> [] },
+            ] as KeycloakClient
+            LoginService limited = new LoginService(waitingKeycloak, new KeycloakProperties(clientSecret: SECRET))
+            ExecutorService executor = Executors.newFixedThreadPool(4)
+        expect:
+            2.times {
+                List<Future<?>> running = (1..4).collect { executor.submit { limited.disable(CLIENT_ID) } }
+                assert entered.tryAcquire(4, 10, SECONDS)
+                assert isRefusedAtOnce(limited, entered)
+                finish.release(4)
+                running.each { waitFor(it) }
+            }
+        cleanup:
+            executor.shutdownNow()
+        where:
+            end       | answer
+            'succeed' | { new KeycloakClient.Token(SERVICE_ACCOUNT_TOKEN) }
+            'fail'    | { throw new FeignException(500, 'failed') { } }
+            'break'   | { throw new IllegalStateException('failed') }
+    }
+
+    void 'should log neither personal data nor secrets on #exceptionType.simpleName'() {
+        given:
+            wireMock.stubFor(call.willReturn(badRequest()
                 .withBody(/{"errorMessage":"error-invalid-email","params":["email","${CLIENT_EMAIL}"]}/)))
         and:
             ListAppender<ILoggingEvent> logged = new ListAppender<>().tap { start() }
@@ -160,18 +233,24 @@ class LoginServiceSpec extends AbstractControllerSpec {
         when:
             loginService.create(activeClientWithId)
         then:
-            thrown(LoginServiceUnavailableException)
+            ApiRequestException e = thrown()
+            e.class == exceptionType
+            !e.message.contains(CLIENT_EMAIL)
         and:
             String log = logged.list
                 .collect { it.formattedMessage + ThrowableProxyUtil.asString(it.throwableProxy) }
                 .join('\n')
-            log.contains('Keycloak call failed with status 400 (BadRequest)')
+            log.contains('Keycloak call failed with status 400 (BadRequest)') == logsFailure
             [CLIENT_EMAIL, SURNAME, SECRET, SERVICE_ACCOUNT_TOKEN].every { !log.contains(it) }
         cleanup:
             loggers.each {
                 it.detachAppender(logged)
                 it.level = null
             }
+        where:
+            call                                     || exceptionType                    | logsFailure
+            post(urlPathEqualTo(LOGINS_PATH))        || LoginDetailsRefusedException     | false
+            put(urlPathEqualTo(PASSWORD_EMAIL_PATH)) || LoginServiceUnavailableException | true
     }
 
     void 'should not show the secret on #uri'() {
@@ -187,6 +266,23 @@ class LoginServiceSpec extends AbstractControllerSpec {
             '/actuator/env'         | 'keycloak.client-secret'
             '/actuator/configprops' | 'clientSecret'
             '/actuator/prometheus'  | 'http_client'
+    }
+
+    private static boolean isRefusedAtOnce(LoginService service, Semaphore entered) {
+        try {
+            service.disable(CLIENT_ID)
+            false
+        } catch (LoginServiceUnavailableException ignored) {
+            entered.availablePermits() == 0
+        }
+    }
+
+    private static void waitFor(Future<?> operation) {
+        try {
+            operation.get(10, SECONDS)
+        } catch (ExecutionException ignored) {
+            // Only the end matters
+        }
     }
 
     private void loginCreationIsRefused() {

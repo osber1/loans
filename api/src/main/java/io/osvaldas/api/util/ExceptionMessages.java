@@ -22,6 +22,8 @@ public final class ExceptionMessages {
 
     public static final String EMAIL_IN_USE = "Another login already uses this email.";
 
+    public static final String LOGIN_DETAILS_REFUSED = "The login service doesn't accept this client's name or email.";
+
     public static final String LOGIN_SERVICE_UNAVAILABLE = "The login service is unavailable. Try again later.";
 
     private ExceptionMessages() {
