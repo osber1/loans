@@ -17,7 +17,7 @@ risk:
 
 keycloak:
   url: http://keycloak.loans.svc.cluster.local:8080
-  login-page: http://back-office.osber.io/login-demo.html
+  login-page: http://back-office.osber.io/app/
 
 management:
   opentelemetry:
