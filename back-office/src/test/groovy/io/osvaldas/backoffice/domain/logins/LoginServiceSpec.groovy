@@ -51,7 +51,7 @@ class LoginServiceSpec extends AbstractControllerSpec {
     static final String SECRET = 'back-office-secret'
 
     static final List<String> LOGGERS =
-        ['io.osvaldas', 'org.springframework.http', 'org.springframework.web', 'sun.net.www']
+        ['io.osvaldas', 'org.springframework.http', 'org.springframework.web', 'jdk.httpclient']
 
     static final ResponseDefinitionBuilder REFUSED_EMAIL = badRequest()
         .withBody(/{"errorMessage":"error-invalid-email","params":["email","${CLIENT_EMAIL}"]}/)
@@ -295,7 +295,7 @@ class LoginServiceSpec extends AbstractControllerSpec {
             String content = mockMvc.perform(getPage(uri)).andReturn().response.contentAsString
         then:
             content.contains(setting)
-            [CLIENT_EMAIL, SECRET, SERVICE_ACCOUNT_TOKEN, LOGIN_ID].every { !content.contains(it) }
+            [CLIENT_EMAIL, SURNAME, SECRET, SERVICE_ACCOUNT_TOKEN, LOGIN_ID].every { !content.contains(it) }
         where:
             uri                     | setting
             '/actuator/env'         | 'keycloak.client-secret'

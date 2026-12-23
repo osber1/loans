@@ -9,7 +9,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.serverError
 import static com.github.tomakehurst.wiremock.client.WireMock.serviceUnavailable
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import static com.github.tomakehurst.wiremock.http.Fault.CONNECTION_RESET_BY_PEER
-import static com.github.tomakehurst.wiremock.http.Fault.MALFORMED_RESPONSE_CHUNK
 import static com.github.tomakehurst.wiremock.http.Fault.RANDOM_DATA_THEN_CLOSE
 import static io.osvaldas.api.clients.Status.ACTIVE
 import static io.osvaldas.api.clients.Status.DELETED
@@ -19,6 +18,7 @@ import static io.osvaldas.api.loans.Status.NOT_EVALUATED
 import static io.osvaldas.api.loans.Status.OPEN
 import static io.osvaldas.api.loans.Status.REJECTED
 import static java.time.Instant.parse
+import static org.springframework.http.HttpHeaders.CONTENT_LENGTH
 import static org.springframework.http.HttpHeaders.CONTENT_TYPE
 import static org.springframework.http.HttpStatus.ACCEPTED
 import static org.springframework.http.HttpStatus.BAD_GATEWAY
@@ -243,7 +243,7 @@ class LoansControllerSpec extends AbstractControllerSpec {
             'does not know the address'  | notFound()
             'sends broken JSON'          | okJson('{"success":')
             'sends a page'               | ok('<html>').withHeader(CONTENT_TYPE, 'text/html')
-            'stops while answering'      | aResponse().withFault(MALFORMED_RESPONSE_CHUNK)
+            'stops while answering'      | okJson('{"success":').withHeader(CONTENT_LENGTH, '100')
     }
 
     private Loan saveClientWithPostponedLoan() {

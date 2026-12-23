@@ -7,7 +7,6 @@ import static io.osvaldas.api.loans.Status.REJECTED;
 import static io.osvaldas.api.util.ExceptionMessages.CLIENT_NOT_ACTIVE;
 import static io.osvaldas.api.util.ExceptionMessages.LOAN_NOT_FOUND;
 import static io.osvaldas.backoffice.infra.configuration.BeansConfig.LOAN_RESPONSE_CACHE;
-import static io.osvaldas.backoffice.infra.configuration.HttpClientsConfig.withoutDetails;
 import static io.osvaldas.backoffice.repositories.specifications.LoanSpecifications.clientIdIs;
 import static io.osvaldas.backoffice.repositories.specifications.LoanSpecifications.loanCreatedAtOrAfter;
 import static io.osvaldas.backoffice.repositories.specifications.LoanSpecifications.loanCreatedBefore;
@@ -32,7 +31,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
-import org.springframework.web.client.RestClientException;
 
 import io.osvaldas.api.exceptions.ClientNotActiveException;
 import io.osvaldas.api.exceptions.NotFoundException;
@@ -138,8 +136,6 @@ public class LoanService {
             return riskCheckerClient.validate(request);
         } catch (ResourceAccessException | HttpServerErrorException e) {
             throw new RiskCheckerUnavailableException(e);
-        } catch (RestClientException e) {
-            throw withoutDetails(e);
         }
     }
 

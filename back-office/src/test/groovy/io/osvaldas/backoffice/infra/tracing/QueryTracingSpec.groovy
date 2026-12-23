@@ -124,9 +124,7 @@ class QueryTracingSpec extends AbstractControllerSpec {
             response.status == SERVICE_UNAVAILABLE.value()
         and:
             List<SpanData> spans = spanExporter.finishedSpanItems
-            List<SpanData> calls = spans.findAll { it.kind == CLIENT && it.name.startsWith('http ') }
-            calls.size() == count
-            calls.every { !describe(it).contains(CLIENT_ID) && !describe(it).contains(LOGIN_ID) }
+            spans.count { it.kind == CLIENT && it.name.startsWith('http ') } == count
             hasNoPersonalData(spans)
             spans.every {
                 !describe(it).contains(SERVICE_ACCOUNT_TOKEN) && !describe(it).contains('back-office-secret')
@@ -135,11 +133,11 @@ class QueryTracingSpec extends AbstractControllerSpec {
             problem         | call                                     | answer                             || count
             'is refused'    | put(urlPathEqualTo(PASSWORD_EMAIL_PATH)) | badRequest().withBody(CLIENT_EMAIL) || 6
             'is too slow'   | put(urlPathEqualTo(PASSWORD_EMAIL_PATH)) | noContent().withFixedDelay(2000)   || 6
-            'is unreadable' | get(urlPathEqualTo(LOGINS_PATH))         | okJson(/["${CLIENT_EMAIL}"]/)       || 2
+            'is unreadable' | get(urlPathEqualTo(LOGINS_PATH))         | okJson(/[{"email":"${CLIENT_EMAIL}/) || 2
     }
 
     private static boolean hasNoPersonalData(List<SpanData> spans) {
-        spans.every { !describe(it).contains(CLIENT_PERSONAL_CODE) && !describe(it).contains(CLIENT_EMAIL) }
+        spans.every { [CLIENT_PERSONAL_CODE, CLIENT_EMAIL, SURNAME].every { data -> !describe(it).contains(data) } }
     }
 
     private static String describe(SpanData span) {

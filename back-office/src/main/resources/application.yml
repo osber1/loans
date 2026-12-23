@@ -4,9 +4,6 @@ server:
 logging:
   file:
     name: logs/back-office.log
-  level:
-    # Its debug messages have the Authorization header
-    sun.net.www.protocol.http.HttpURLConnection: info
 
 spring:
   output:
@@ -37,8 +34,7 @@ spring:
 
   http:
     clients:
-      imperative:
-        factory: simple
+      redirects: dont-follow
     serviceclient:
       risk-checker:
         base-url: ${risk.checker.url}

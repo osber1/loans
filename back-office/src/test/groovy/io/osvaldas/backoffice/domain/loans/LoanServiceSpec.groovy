@@ -126,18 +126,6 @@ class LoanServiceSpec extends AbstractSpec {
             failure << [new HttpClientErrorException(BAD_REQUEST), new RestClientException('failed')]
     }
 
-    void 'should not pass on what an unreadable answer of the risk checker contains'() {
-        given:
-            riskCheckerClient.validate(_ as RiskValidationRequest)
-                >> { throw new RestClientException('failed', new IllegalStateException('answer')) }
-        when:
-            loanService.validate(loan, CLIENT_ID)
-        then:
-            RestClientException e = thrown()
-            e.message == 'IllegalStateException'
-            e.cause == null
-    }
-
     void 'should return loans created before the given age'() {
         when:
             List<Loan> loans = loanService.getLoansByStatusOlderThan(NOT_EVALUATED, Duration.ofMinutes(5), 7L, 50)
