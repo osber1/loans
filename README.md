@@ -17,6 +17,7 @@ A demo project for registering clients and lending them money. Docker Compose, K
 | Module                 | Description                                                                            |
 |------------------------|----------------------------------------------------------------------------------------|
 | `back-office`          | Spring Boot application (port 8080): clients, loans, postpones and their change history |
+| `client-web`           | React website for clients, built into the back-office and served under `/app/`         |
 | `risk-checker`         | Spring Boot application (port 8081): validates loan requests for the back-office       |
 | `notification-service` | Spring Boot application (port 8082): consumes RabbitMQ messages and sends emails       |
 | `api`                  | Shared library: request/response DTOs, exceptions, validation annotations, utils       |
@@ -25,7 +26,7 @@ A demo project for registering clients and lending them money. Docker Compose, K
 
 ## Startup
 
-You need Docker and Java 25.
+You need Docker and Java 25. Gradle downloads Node for the website itself.
 
 1) In the `scripts` folder of the infra repository run `./start-infra.sh` to start all dependencies.
 2) Run `./gradlew bootRun --parallel` to start the three applications.
@@ -52,7 +53,8 @@ needs Keycloak to be running. The email of a deleted client stays taken in Keycl
 The addresses under `/api/v1/me` are for clients instead: they need the `client` role and an active client. A client sees
 only their own details and loans there, and can take or postpone a loan.
 
-These work without a login: registering a client, the activation pages, Swagger UI, `/login-demo.html` and the actuator.
+These work without a login: the website, registering a client, the activation pages, Swagger UI, `/login-demo.html` and the
+actuator.
 
 To see how a login with Keycloak works, open the [step by step login page](http://localhost:8080/login-demo.html).
 
@@ -60,7 +62,7 @@ To see how a login with Keycloak works, open the [step by step login page](http:
 
 ```shell
 ./gradlew build                      # check + application jars
-./gradlew check                      # tests, Checkstyle, CodeNarc, SpotBugs, JaCoCo coverage verification
+./gradlew check                      # tests, Checkstyle, CodeNarc, SpotBugs, JaCoCo coverage verification, website checks
 ./gradlew :back-office:test          # tests of a single module
 ./gradlew :back-office:bootRun       # run a single application
 ./gradlew bootBuildImage             # build the application images

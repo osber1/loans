@@ -6,6 +6,9 @@ logs/**
 !**/src/main/**/build/
 !**/src/test/**/build/
 
+client-web/node_modules/
+client-web/dist/
+
 ### STS ###
 .apt_generated
 .classpath

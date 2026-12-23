@@ -1,6 +1,9 @@
+import com.github.gradle.node.npm.task.NpmTask
+
 plugins {
     id 'jacoco'
     alias(libs.plugins.spring.boot)
+    alias(libs.plugins.node)
 }
 
 dependencies {
@@ -47,8 +50,43 @@ dependencies {
     )
 }
 
+node {
+    download = true
+    version = libs.versions.node.get()
+    workDir = rootProject.layout.projectDirectory.dir('.gradle/nodejs')
+    nodeProjectDir = rootProject.layout.projectDirectory.dir('client-web')
+    npmInstallCommand = 'ci'
+    // Otherwise the whole node_modules is the output of npmInstall, and Vite writes there too
+    fastNpmInstall = true
+}
+
+def websiteFiles = fileTree(node.nodeProjectDir) {
+    exclude 'node_modules', 'dist'
+}
+
+def websiteBuild = tasks.register('websiteBuild', NpmTask) {
+    dependsOn tasks.npmInstall
+    args = ['run', 'build']
+    inputs.files(websiteFiles).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.dir(node.nodeProjectDir.dir('dist'))
+}
+
+def websiteCheck = tasks.register('websiteCheck', NpmTask) {
+    group = 'verification'
+    dependsOn tasks.npmInstall
+    args = ['run', 'check']
+    inputs.files(websiteFiles).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.upToDateWhen { true }
+}
+
+processResources {
+    from(websiteBuild) {
+        into 'static/app'
+    }
+}
+
 check {
-    dependsOn(tasks.jacocoTestCoverageVerification)
+    dependsOn(tasks.jacocoTestCoverageVerification, websiteCheck)
 }
 
 jacocoTestCoverageVerification {
