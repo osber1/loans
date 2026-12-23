@@ -9,6 +9,7 @@ shedlock = "7.12.0"
 error_prone_picnic = "0.32.0"
 groovy = "5.1.5"
 node = "26.15.1"
+
 [plugins]
 spring_boot = { id = "org.springframework.boot", version.ref = "spring_boot" }
 spring_dependency = { id = "io.spring.dependency-management", version = "1.1.7" }
@@ -67,9 +68,6 @@ mapstruct_processor = { module = "org.mapstruct:mapstruct-processor", version.re
 testcontainers_spock = { module = "org.testcontainers:testcontainers-spock" }
 testcontainers_postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
 testcontainers_rabbitmq = { module = "org.testcontainers:testcontainers-rabbitmq" }
-
-
-awaitility = { module = "org.awaitility:awaitility" }
 
 hibernate_processor = { module = "org.hibernate.orm:hibernate-processor" }
 

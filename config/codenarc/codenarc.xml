@@ -35,8 +35,6 @@
     <ruleset-ref path="rulesets/formatting.xml">
         <rule-config name="SpaceAroundMapEntryColon">
             <property name="characterBeforeColonRegex" value="."/>
-        </rule-config>
-        <rule-config name="SpaceAroundMapEntryColon">
             <property name="characterAfterColonRegex" value="\s"/>
         </rule-config>
         <exclude name="Indentation"/>
