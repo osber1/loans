@@ -8,7 +8,6 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 
 import io.osvaldas.backoffice.repositories.entities.Client;
 
-/** Keycloak changes only the fields that are sent. */
 @JsonInclude(NON_NULL)
 public record LoginRequest(String username,
                            String email,
@@ -35,7 +34,6 @@ public record LoginRequest(String username,
         return new LoginRequest(null, null, null, false, null, null, null);
     }
 
-    /** The fields are personal data, which must not end up in the logs. */
     @Override
     public String toString() {
         return "LoginRequest[]";

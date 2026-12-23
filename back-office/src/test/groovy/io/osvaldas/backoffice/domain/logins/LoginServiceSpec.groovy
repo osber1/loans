@@ -281,7 +281,6 @@ class LoginServiceSpec extends AbstractControllerSpec {
         try {
             operation.get(10, SECONDS)
         } catch (ExecutionException ignored) {
-            // Only the end matters
         }
     }
 

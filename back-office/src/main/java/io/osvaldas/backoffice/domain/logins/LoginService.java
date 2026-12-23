@@ -36,10 +36,8 @@ public class LoginService {
 
     private final KeycloakProperties properties;
 
-    /** Every operation holds a database connection, and a slow Keycloak must not use them all up. */
     private final Semaphore permits = new Semaphore(MAX_OPERATIONS);
 
-    /** Also finishes an earlier attempt that failed halfway. */
     public void create(Client client) {
         callKeycloak(token -> {
             Optional<String> existing = findLogin(token, client.getId());
@@ -69,7 +67,6 @@ public class LoginService {
             ResponseEntity<Void> created = keycloak.createLogin(token, LoginRequest.newLogin(client, CHOOSE_PASSWORD));
             return StringUtils.getFilename(created.getHeaders().getFirst(LOCATION));
         } catch (FeignException.Conflict e) {
-            // Keycloak answers the same when another request has just created the login of this client
             return findLogin(token, client.getId()).orElseThrow(() -> e);
         } catch (FeignException.BadRequest e) {
             throw new LoginDetailsRefusedException();
@@ -96,7 +93,6 @@ public class LoginService {
         } catch (FeignException.Conflict e) {
             throw new EmailInUseException();
         } catch (FeignException e) {
-            // The exception can hold personal data from Keycloak's answer, so it's neither logged nor passed on
             log.error("Keycloak call failed with status {} ({})", e.status(), rootType(e));
             throw new LoginServiceUnavailableException();
         } finally {

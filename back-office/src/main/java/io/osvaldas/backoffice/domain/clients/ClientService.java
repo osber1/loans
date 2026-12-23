@@ -118,7 +118,6 @@ public class ClientService {
 
     @Transactional
     public void sendLoginEmail(String id) {
-        // The lock keeps the client from being deleted in the meantime, which would leave the login switched on
         Client client = getClientForUpdate(id);
         if (ACTIVE != client.getStatus()) {
             throw new ClientNotActiveException(CLIENT_NOT_ACTIVE);

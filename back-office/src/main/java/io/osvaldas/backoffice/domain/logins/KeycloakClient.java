@@ -47,7 +47,6 @@ public interface KeycloakClient {
 
     record Token(@JsonProperty("access_token") String accessToken) {
 
-        /** Feign logs what it reads and writes at debug level. */
         @Override
         public String toString() {
             return "Token[]";
