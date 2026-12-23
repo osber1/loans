@@ -18,7 +18,6 @@ import io.cucumber.java.en.When;
 import io.osvaldas.api.clients.ClientRegisterRequest;
 import io.osvaldas.api.clients.ClientResponse;
 import io.osvaldas.api.loans.LoanResponse;
-import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 
 public class LoansStepDefinitions {
@@ -44,13 +43,11 @@ public class LoansStepDefinitions {
     @Given("client is registered")
     public void clientIsRegistered() {
         ClientRegisterRequest registerRequest = buildRegisterClientRequest();
-        Response response = request()
+        clientId = request()
             .body(registerRequest)
-            .post("/api/v1/clients");
-
-        responseSuccess(response);
-
-        clientId = response.as(ClientResponse.class).id();
+            .post("/api/v1/clients")
+            .then().assertThat().statusCode(200)
+            .extract().as(ClientResponse.class).id();
         clientEmail = registerRequest.email();
     }
 
@@ -78,13 +75,7 @@ public class LoansStepDefinitions {
 
     @Then("loan is given")
     public void loanIsGiven() {
-        Response response = adminRequest()
-            .queryParam("clientId", clientId)
-            .get("/api/v1/loans");
-
-        responseSuccess(response);
-
-        LoanResponse loanResponse = firstLoan(response);
+        LoanResponse loanResponse = firstLoan();
 
         loanId = loanResponse.id();
         assertThat(loanResponse.amount()).isNotEqualTo(ZERO);
@@ -100,17 +91,15 @@ public class LoansStepDefinitions {
 
     @Then("extension is given")
     public void extensionIsGiven() {
-        Response response = adminRequest()
-            .queryParam("clientId", clientId)
-            .get("/api/v1/loans");
-
-        responseSuccess(response);
-
-        assertThat(firstLoan(response).loanPostpones()).isNotEmpty();
+        assertThat(firstLoan().loanPostpones()).isNotEmpty();
     }
 
-    private LoanResponse firstLoan(Response response) {
-        LoanResponse[] loans = response.as(LoanResponse[].class);
+    private LoanResponse firstLoan() {
+        LoanResponse[] loans = adminRequest()
+            .queryParam("clientId", clientId)
+            .get("/api/v1/loans")
+            .then().assertThat().statusCode(200)
+            .extract().as(LoanResponse[].class);
         assertThat(loans).as("loans of client %s", clientId).isNotEmpty();
         return loans[0];
     }
@@ -186,10 +175,5 @@ public class LoansStepDefinitions {
             .post("/realms/loans/protocol/openid-connect/token")
             .then().assertThat().statusCode(200)
             .extract().path("access_token");
-    }
-
-    private static void responseSuccess(Response response) {
-        response.then()
-            .assertThat().statusCode(200);
     }
 }
