@@ -15,5 +15,5 @@ public interface LoanMapper {
 
     Loan map(LoanRequest request);
 
-    LoanResponse map(Loan takeLoan);
+    LoanResponse map(Loan loan);
 }
