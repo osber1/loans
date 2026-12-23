@@ -49,6 +49,10 @@ open_api = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", versi
 
 prometheus = { module = "io.micrometer:micrometer-registry-prometheus" }
 
+datasource_micrometer = { module = "net.ttddyy.observation:datasource-micrometer-spring-boot", version = "2.3.1" }
+
+opentelemetry_sdk_testing = { module = "io.opentelemetry:opentelemetry-sdk-testing" }
+
 postgresql = { module = "org.postgresql:postgresql" }
 
 vault = { module = "org.springframework.cloud:spring-cloud-starter-vault-config" }

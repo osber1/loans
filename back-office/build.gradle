@@ -19,6 +19,7 @@ dependencies {
         libs.feign,
         libs.feign.micrometer,
         libs.prometheus,
+        libs.datasource.micrometer,
         libs.vault,
         libs.shedlock.spring,
         libs.shedlock.provider
@@ -40,6 +41,7 @@ dependencies {
         libs.testcontainers.rabbitmq,
         libs.spring.boot.cache.test,
         libs.spring.boot.starter.data.jpa.test,
+        libs.opentelemetry.sdk.testing,
         libs.wiremock
     )
 }
