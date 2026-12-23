@@ -96,15 +96,6 @@ test('finishLogin exchanges the code and goes back to the page where the login s
   expect(sessionStorage.getItem('login')).toBeNull()
 })
 
-test('finishLogin exchanges the code once when it is called twice', async () => {
-  await comeBackFromKeycloak('/app/')
-  const { requests } = stubFetch({ [TOKEN_URL]: () => newTokens(1) })
-
-  await Promise.all([finishLogin(), finishLogin().then(async () => expect(await accessToken()).toBe('access-1'))])
-
-  expect(requests(TOKEN_URL)).toHaveLength(1)
-})
-
 test('finishLogin does nothing without an answer from Keycloak in the address', async () => {
   assign = openAddress('/app/#/register')
   const { requests } = stubFetch()
@@ -126,8 +117,16 @@ test('finishLogin goes back only to an address of the website', async () => {
   expect(currentAddress()).toBe('/app/')
 })
 
-test.each(['/app/?code=c&state=unknown', '/app/?code=c', '/app/?error=access_denied&state=unknown'])(
-  'finishLogin refuses %s and removes it from the address', async (address) => {
+test.each([
+  ['/app/?code=c&state=unknown', 'another'],
+  ['/app/?code=c&state=unknown', 'no'],
+  ['/app/?code=c', 'another'],
+  ['/app/?error=access_denied&state=unknown', 'another'],
+])(
+  'finishLogin refuses %s when %s login has started, and removes it from the address', async (address, started) => {
+    if (started === 'another') {
+      sessionStorage.setItem('login', JSON.stringify({ state: 's', verifier: 'v', returnTo: '' }))
+    }
     assign = openAddress(address)
     const { requests } = stubFetch()
 

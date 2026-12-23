@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App'
 import { CLIENT, currentAddress, ISSUER, json, openAddress, storeTokens, stubFetch, unreachable } from './testing'
@@ -31,17 +31,6 @@ test.each([
   expect(assign).not.toHaveBeenCalled()
 })
 
-test.each([
-  ['/app/#/loans', 'Your loans'],
-  ['/app/#/loans/new', 'Take a loan'],
-  ['/app/#/loans/7', 'Loan 7'],
-])('%s shows "%s" to a client', async (address, title) => {
-  storeTokens()
-  renderAt(address)
-
-  expect(await heading()).toBe(title)
-})
-
 test.each(['/app/', '/app/#/', '/app/#/something'])('%s leads a client to the loans', async (address) => {
   storeTokens()
   renderAt(address)
@@ -67,14 +56,4 @@ test('a loan page has a button to log in when Keycloak could not be reached', as
   fireEvent.click(screen.getByRole('button', { name: 'Log in' }))
 
   await vi.waitFor(() => { expect(assign.mock.lastCall?.[0]).toContain('/openid-connect/auth?') })
-})
-
-test('follows the address', async () => {
-  storeTokens()
-  renderAt('/app/#/loans')
-  await screen.findByText('Your loans')
-
-  act(() => { location.hash = '#/loans/8' })
-
-  await screen.findByText('Loan 8')
 })

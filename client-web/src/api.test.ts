@@ -114,31 +114,21 @@ test('a request gives up after 15 seconds', async () => {
   expect(abortAfter).toHaveBeenCalledWith(15_000)
 })
 
-test('401 renews the token once and repeats the call', async () => {
-  const { requests } = stubFetch({
-    [LOANS]: (request) => bearer(request) === 'Bearer access-2' ? json(200, [LOAN]) : json(401, {}),
-    [TOKEN_URL]: () => newTokens(2),
-  })
-
-  expect(await loans()).toEqual([LOAN])
-
-  expect(requests(LOANS).map(bearer)).toEqual(['Bearer access-1', 'Bearer access-2'])
-  expect(requests(TOKEN_URL)).toHaveLength(1)
-})
-
 test.each([
-  ['takeLoan', LOANS, () => takeLoan(REQUEST, 'key-1')],
-  ['postpone', `${LOANS}/7/extensions`, () => postpone(7, 'key-1')],
-])('%s keeps its key when it is repeated with a new token', async (_, url, sendRequest) => {
+  ['loans', LOANS, loans, null],
+  ['takeLoan', LOANS, () => takeLoan(REQUEST, 'key-1'), 'key-1'],
+  ['postpone', `${LOANS}/7/extensions`, () => postpone(7, 'key-1'), 'key-1'],
+])('%s renews the token once after a 401 and is repeated with the same key', async (_, url, sendRequest, key) => {
   const { requests } = stubFetch({
     [url]: (request) => bearer(request) === 'Bearer access-2' ? json(200, LOAN) : json(401, {}),
     [TOKEN_URL]: () => newTokens(2),
   })
 
-  await sendRequest()
+  expect(await sendRequest()).toEqual(LOAN)
 
   expect(requests(url).map(bearer)).toEqual(['Bearer access-1', 'Bearer access-2'])
-  expect(requests(url).map(requestKey)).toEqual(['key-1', 'key-1'])
+  expect(requests(url).map(requestKey)).toEqual([key, key])
+  expect(requests(TOKEN_URL)).toHaveLength(1)
 })
 
 test('a 401 that arrives after another call renewed the token does not renew it again', async () => {
