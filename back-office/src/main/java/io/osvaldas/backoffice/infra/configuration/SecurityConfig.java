@@ -7,9 +7,9 @@ import static org.springframework.security.config.Customizer.withDefaults;
 import static org.springframework.security.config.http.SessionCreationPolicy.STATELESS;
 
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Profile;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -28,9 +28,9 @@ public class SecurityConfig {
     private static final String ACTIVATION = "/api/v1/clients/{id}/activation";
 
     @Bean
-    @Profile("!k8s")
     public SecurityFilterChain adminsOnly(HttpSecurity http,
-                                          @Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors) {
+                                          @Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors,
+                                          @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuer) {
         AuthenticationEntryPoint entryPoint = problemEntryPoint(errors);
         return withoutSessions(http)
             .authorizeHttpRequests(requests -> requests
@@ -43,18 +43,11 @@ public class SecurityConfig {
                 .anyRequest().hasRole("admin"))
             .oauth2ResourceServer(server -> server
                 .jwt(withDefaults())
+                .protectedResourceMetadata(metadata -> metadata
+                    .protectedResourceMetadataCustomizer(resource -> resource.authorizationServer(issuer)))
                 .authenticationEntryPoint(entryPoint)
                 .accessDeniedHandler(problemAccessDeniedHandler(errors))
                 .withObjectPostProcessor(handleEveryFailureWith(entryPoint)))
-            .build();
-    }
-
-    // Kubernetes has no Keycloak yet
-    @Bean
-    @Profile("k8s")
-    public SecurityFilterChain everythingOpen(HttpSecurity http) {
-        return withoutSessions(http)
-            .authorizeHttpRequests(requests -> requests.anyRequest().permitAll())
             .build();
     }
 

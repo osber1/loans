@@ -190,11 +190,9 @@ page has no token yet, Keycloak asks you to confirm.</p>
 </main>
 
 <script>
-const ISSUER = 'http://localhost:8180/realms/loans';
-const PAGE = 'http://localhost:8080/login-demo.html';
+const PAGE = `${location.origin}/login-demo.html`;
 const CLIENT_ID = 'loans-web';
-const ENDPOINTS = `${ISSUER}/protocol/openid-connect`;
-const API_REQUEST = { method: 'GET', url: `${new URL(PAGE).origin}/api/v1/clients?page=0&size=5`, headers: {} };
+const API_REQUEST = { method: 'GET', url: `${location.origin}/api/v1/clients?page=0&size=5`, headers: {} };
 const LOGGED_OUT = 'logged-out';
 const STORAGE_KEY = 'login-demo';
 const ANSWER_TIMEOUT_MS = 15_000;
@@ -206,6 +204,7 @@ const UNEXPECTED = 'This isn\'t the answer expected here. The log of the server 
 
 const byId = id => document.getElementById(id);
 
+let issuer;
 let flow = parseJson(sessionStorage.getItem(STORAGE_KEY)) ?? {};
 
 function updateFlow(changes) {
@@ -213,12 +212,47 @@ function updateFlow(changes) {
   sessionStorage.setItem(STORAGE_KEY, JSON.stringify(flow));
 }
 
-async function prepareLogin() {
+function prepareLogin() {
   const verifier = randomText();
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
   const { idToken } = flow;
   flow = {};
-  updateFlow({ idToken, verifier, challenge: toBase64Url(new Uint8Array(digest)), state: randomText() });
+  updateFlow({ idToken, verifier, challenge: toBase64Url(sha256(verifier)), state: randomText() });
+}
+
+// The browser's own crypto.subtle is missing on http addresses other than localhost, such as back-office.osber.io.
+function sha256(text) {
+  const primes = [];
+  for (let candidate = 2; primes.length < 64; candidate++) {
+    if (primes.every(prime => candidate % prime)) {
+      primes.push(candidate);
+    }
+  }
+  const fraction = root => ((root % 1) * 2 ** 32) | 0;
+  const constants = primes.map(prime => fraction(Math.cbrt(prime)));
+  const hash = primes.slice(0, 8).map(prime => fraction(Math.sqrt(prime)));
+  const rotate = (word, bits) => (word >>> bits) | (word << (32 - bits));
+
+  const bytes = new TextEncoder().encode(text);
+  const message = new DataView(new ArrayBuffer(Math.ceil((bytes.length + 9) / 64) * 64));
+  new Uint8Array(message.buffer).set([...bytes, 0x80]);
+  message.setUint32(message.byteLength - 4, bytes.length * 8);
+
+  for (let block = 0; block < message.byteLength; block += 64) {
+    const words = [];
+    let [a, b, c, d, e, f, g, h] = hash;
+    for (let i = 0; i < 64; i++) {
+      const [w2, w7, w15, w16] = [2, 7, 15, 16].map(back => words[i - back]);
+      words[i] = i < 16 ? message.getInt32(block + i * 4)
+        : (w16 + (rotate(w15, 7) ^ rotate(w15, 18) ^ (w15 >>> 3)) + w7 + (rotate(w2, 17) ^ rotate(w2, 19) ^ (w2 >>> 10))) | 0;
+      const first = h + (rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25)) + ((e & f) ^ (~e & g)) + constants[i] + words[i];
+      const second = (rotate(a, 2) ^ rotate(a, 13) ^ rotate(a, 22)) + ((a & b) ^ (a & c) ^ (b & c));
+      [a, b, c, d, e, f, g, h] = [(first + second) | 0, a, b, c, (d + first) | 0, e, f, g];
+    }
+    [a, b, c, d, e, f, g, h].forEach((word, i) => { hash[i] = (hash[i] + word) | 0; });
+  }
+  const digest = new DataView(new ArrayBuffer(32));
+  hash.forEach((word, i) => digest.setInt32(i * 4, word));
+  return new Uint8Array(digest.buffer);
 }
 
 function randomText() {
@@ -250,6 +284,10 @@ function readTokens(answer) {
   } catch {
     return undefined;
   }
+}
+
+function endpoint(name) {
+  return `${issuer}/protocol/openid-connect/${name}`;
 }
 
 function loginParameters() {
@@ -292,7 +330,7 @@ function toQuery(parameters) {
 function exchangeRequest() {
   return {
     method: 'POST',
-    url: `${ENDPOINTS}/token`,
+    url: endpoint('token'),
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: toQuery(exchangeParameters()),
   };
@@ -395,7 +433,7 @@ async function run(button, target, request, explain) {
 async function goToKeycloak(button, target, url) {
   button.disabled = true;
   try {
-    await fetch(ISSUER, { mode: 'no-cors', signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS) });
+    await fetch(issuer, { mode: 'no-cors', signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS) });
     location.assign(url);
   } catch (error) {
     showAnswer(target, unreachable(url, error));
@@ -479,7 +517,7 @@ function setReached(step, reached) {
 }
 
 function showLogin() {
-  byId('login-endpoint').textContent = `GET ${ENDPOINTS}/auth`;
+  byId('login-endpoint').textContent = `GET ${endpoint('auth')}`;
   showParameters(byId('login-parameters'), loginParameters());
   byId('verifier').textContent = flow.verifier;
   byId('log-in').disabled = Boolean(flow.code);
@@ -511,7 +549,7 @@ function showNotice(kind, title, explanation) {
   showVerdict(byId('notice'), kind, title, explanation);
 }
 
-async function readAddress() {
+function readAddress() {
   const parameters = new URLSearchParams(location.search);
   if (!['code', 'state', 'error'].some(name => parameters.has(name))) {
     return;
@@ -519,7 +557,7 @@ async function readAddress() {
   history.replaceState(null, '', location.pathname);
   const problem = findProblem(parameters);
   if (problem) {
-    await prepareLogin();
+    prepareLogin();
     showNotice(...problem);
   } else {
     updateFlow({ returned: [...parameters], code: parameters.get('code'), answer: undefined });
@@ -549,7 +587,7 @@ function logoutUrl() {
   if (flow.idToken) {
     parameters.push(['id_token_hint', flow.idToken]);
   }
-  return `${ENDPOINTS}/logout?${toQuery(parameters)}`;
+  return `${endpoint('logout')}?${toQuery(parameters)}`;
 }
 
 function onClick(id, action) {
@@ -558,13 +596,13 @@ function onClick(id, action) {
 
 function connectButtons() {
   onClick('call-anonymously', button => run(button, byId('anonymous-answer'), API_REQUEST, explainAnonymous));
-  onClick('log-in', button => goToKeycloak(button, byId('login-answer'), `${ENDPOINTS}/auth?${toQuery(loginParameters())}`));
+  onClick('log-in', button => goToKeycloak(button, byId('login-answer'), `${endpoint('auth')}?${toQuery(loginParameters())}`));
   onClick('exchange', exchangeCode);
   onClick('reuse-code', button => run(button, byId('reuse-answer'), exchangeRequest(), explainReuse));
   onClick('call-with-token', button => run(button, byId('authorized-answer'),
     authorizedRequest(readTokens(flow.answer).accessToken), explainAuthorized));
-  onClick('start-again', async () => {
-    await prepareLogin();
+  onClick('start-again', () => {
+    prepareLogin();
     location.assign(PAGE);
   });
   onClick('log-out', button => goToKeycloak(button, byId('logout-answer'), logoutUrl()));
@@ -579,13 +617,28 @@ async function exchangeCode(button) {
   }
 }
 
+async function findIssuer() {
+  const answer = await send({ url: `${location.origin}/.well-known/oauth-protected-resource` });
+  return parseJson(answer.text)?.authorization_servers?.[0];
+}
+
+function showOnlyNotice(title, explanation) {
+  byId('steps').hidden = true;
+  showNotice('failed', title, explanation);
+}
+
 async function start() {
+  issuer = await findIssuer();
+  if (!issuer) {
+    showOnlyNotice('No answer', 'The API didn\'t say where Keycloak is. Check that back-office is running and reload the page.');
+    return;
+  }
   const cameFromKeycloak = new URLSearchParams(location.search).has('code');
   document.querySelectorAll('.answer').forEach(prepareAnswer);
   if (!flow.state) {
-    await prepareLogin();
+    prepareLogin();
   }
-  await readAddress();
+  readAddress();
   showRequest(byId('anonymous-request'), API_REQUEST);
   showLogin();
   showCode();
@@ -603,12 +656,12 @@ async function start() {
 // The browser's Back button can bring back an old copy of the page, which no longer matches the stored login.
 window.addEventListener('pageshow', event => event.persisted && location.reload());
 
-if (location.origin === new URL(PAGE).origin) {
-  start();
+if (location.hostname === '127.0.0.1') {
+  const page = PAGE.replace('127.0.0.1', 'localhost');
+  showOnlyNotice('Open this page at another address', element('span', {},
+    'Keycloak sends you back only to ', element('a', { href: page }, page), ', so the login works only from there.'));
 } else {
-  byId('steps').hidden = true;
-  showNotice('failed', 'Open this page at another address', element('span', {},
-    'Keycloak sends you back only to ', element('a', { href: PAGE }, PAGE), ', so the login works only from there.'));
+  start();
 }
 </script>
 </body>

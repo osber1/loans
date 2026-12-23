@@ -4,6 +4,12 @@ spring:
   data.redis.host: ${REDIS_HOST:redis.loans.svc.cluster.local}
   rabbitmq:
     host: rabbitmq.loans.svc.cluster.local
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://keycloak.osber.io/realms/loans
+          jwk-set-uri: http://keycloak.loans.svc.cluster.local:8080/realms/loans/protocol/openid-connect/certs
 
 risk:
   checker:
