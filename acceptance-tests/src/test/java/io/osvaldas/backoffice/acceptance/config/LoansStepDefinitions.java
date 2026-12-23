@@ -8,6 +8,7 @@ import static java.math.BigDecimal.valueOf;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -27,6 +28,8 @@ public class LoansStepDefinitions {
     private static final String MAILPIT_URI = configured("acceptance.mailpitUri", "ACCEPTANCE_MAILPIT_URI", "http://localhost:8025");
 
     private static final String KEYCLOAK_URI = configured("acceptance.keycloakUri", "ACCEPTANCE_KEYCLOAK_URI", "http://localhost:8180");
+
+    private static final Pattern PASSWORD_LINK = Pattern.compile("/realms/loans/login-actions/action-token\\?key=");
 
     private static final int EMAIL_ATTEMPTS = 20;
 
@@ -57,6 +60,11 @@ public class LoansStepDefinitions {
             .queryParam("token", activationTokenFromEmail())
             .post("/api/v1/clients/{clientId}/activation", clientId)
             .then().assertThat().statusCode(200);
+    }
+
+    @Given("client gets an email to choose a password")
+    public void clientGetsPasswordEmail() {
+        findInEmail(PASSWORD_LINK, "password");
     }
 
     @When("loan is taken with amount {int}")
@@ -108,7 +116,11 @@ public class LoansStepDefinitions {
     }
 
     private String activationTokenFromEmail() {
-        Pattern link = Pattern.compile("/clients/" + Pattern.quote(clientId) + "/activation\\?token=([\\w-]+)");
+        return findInEmail(
+            Pattern.compile("/clients/" + Pattern.quote(clientId) + "/activation\\?token=([\\w-]+)"), "activation").group(1);
+    }
+
+    private MatchResult findInEmail(Pattern link, String description) {
         for (int attempt = 0; attempt < EMAIL_ATTEMPTS; attempt++) {
             List<String> messageIds = given()
                 .baseUri(MAILPIT_URI)
@@ -119,12 +131,12 @@ public class LoansStepDefinitions {
             for (String messageId : messageIds) {
                 Matcher matcher = link.matcher(emailHtml(messageId));
                 if (matcher.find()) {
-                    return matcher.group(1);
+                    return matcher;
                 }
             }
             sleep();
         }
-        throw new AssertionError("No activation email for %s found in %s".formatted(clientEmail, MAILPIT_URI));
+        throw new AssertionError("No %s email for %s found in %s".formatted(description, clientEmail, MAILPIT_URI));
     }
 
     private static String emailHtml(String messageId) {

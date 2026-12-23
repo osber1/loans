@@ -1,9 +1,14 @@
 package io.osvaldas.backoffice.infra.tracing
 
+import static com.github.tomakehurst.wiremock.client.WireMock.badRequest
+import static com.github.tomakehurst.wiremock.client.WireMock.put
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
+import static io.opentelemetry.api.trace.SpanKind.CLIENT
 import static io.opentelemetry.api.trace.SpanKind.SERVER
 import static io.opentelemetry.api.trace.StatusCode.ERROR
 import static java.util.concurrent.CompletableFuture.supplyAsync
 import static org.springframework.http.HttpStatus.CONFLICT
+import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE
 import static org.springframework.http.MediaType.APPLICATION_JSON
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 
@@ -103,6 +108,24 @@ class QueryTracingSpec extends AbstractControllerSpec {
             describe(failedQuery).contains('uk_client_personal_code')
         and:
             hasNoPersonalData(spans)
+    }
+
+    void 'should export the calls to Keycloak without personal data or the token'() {
+        given:
+            clientRepository.save(activeClientWithId)
+            wireMock.stubFor(put(urlPathEqualTo(PASSWORD_EMAIL_PATH)).willReturn(badRequest().withBody(CLIENT_EMAIL)))
+        when:
+            MockHttpServletResponse response = mockMvc.perform(post('/api/v1/clients/{id}/login-email', CLIENT_ID))
+                .andReturn().response
+        then:
+            response.status == SERVICE_UNAVAILABLE.value()
+        and:
+            List<SpanData> spans = spanExporter.finishedSpanItems
+            spans.count { it.kind == CLIENT && it.name.startsWith('HTTP ') } == 6
+            hasNoPersonalData(spans)
+            spans.every {
+                !describe(it).contains(SERVICE_ACCOUNT_TOKEN) && !describe(it).contains('back-office-secret')
+            }
     }
 
     private static boolean hasNoPersonalData(List<SpanData> spans) {

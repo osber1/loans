@@ -15,6 +15,10 @@ risk:
   checker:
     url: http://risk-checker.loans.svc.cluster.local:8081
 
+keycloak:
+  url: http://keycloak.loans.svc.cluster.local:8080
+  login-page: http://back-office.osber.io/login-demo.html
+
 management:
   opentelemetry:
     tracing:

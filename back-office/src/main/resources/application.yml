@@ -39,6 +39,9 @@ spring:
           risk-checker:
             connect-timeout: 2000
             read-timeout: 5000
+          keycloak:
+            connect-timeout: 2000
+            read-timeout: 5000
 
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.xml
@@ -119,6 +122,11 @@ application:
 risk:
   checker:
     url: http://localhost:8081
+
+keycloak:
+  url: http://localhost:8180
+  client-secret: back-office-secret
+  login-page: http://localhost:8080/login-demo.html
 
 scheduler:
   relayNotificationOutbox:
