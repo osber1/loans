@@ -45,8 +45,7 @@ public class PostponeService {
         if (OPEN != loan.getStatus()) {
             throw new BadRequestException(LOAN_NOT_OPEN.formatted(loan.getId()));
         }
-        loan.postponeLoan(config.getPostponeDays(), config.getInterestIncrementFactor());
-        LoanPostpone postpone = loan.getLastLoanPostpone();
+        LoanPostpone postpone = loan.postponeLoan(config.getPostponeDays(), config.getInterestIncrementFactor());
         postpone.setIdempotencyKey(key);
         eventPublisher.publishEvent(new LoanPostponedEvent());
         return postpone;
