@@ -13,6 +13,7 @@ import java.time.Clock;
 import java.time.ZonedDateTime;
 import java.util.Objects;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -45,6 +46,8 @@ public class ClientService {
 
     private final PropertiesConfig config;
 
+    private final ApplicationEventPublisher eventPublisher;
+
     @Transactional
     public Client registerClient(Client client) {
         if (clientRepository.existsByPersonalCode(client.getPersonalCode())) {
@@ -57,6 +60,7 @@ public class ClientService {
         Client savedClient = clientRepository.saveAndFlush(client);
         log.info("Client registered: {}", savedClient.getId());
         notificationOutbox.enqueue(new EmailMessage(savedClient.getId(), savedClient.getFullName(), savedClient.getEmail(), activationToken));
+        eventPublisher.publishEvent(new ClientRegisteredEvent());
         return savedClient;
     }
 
@@ -114,6 +118,7 @@ public class ClientService {
         client.setStatus(ACTIVE);
         client.setActivationTokenHash(null);
         client.setActivationTokenExpiresAt(null);
+        eventPublisher.publishEvent(new ClientActivatedEvent());
     }
 
     private void requireValidActivationLink(Client client, String token) {

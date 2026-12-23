@@ -1,6 +1,7 @@
 package io.osvaldas.backoffice.domain.loans
 
 import static io.osvaldas.api.loans.Status.NOT_EVALUATED
+import static io.osvaldas.api.loans.Status.OPEN
 import static io.osvaldas.api.loans.Status.REJECTED
 import static java.util.Optional.of
 
@@ -9,6 +10,7 @@ import java.time.Duration
 
 import org.springframework.cache.Cache
 import org.springframework.cache.CacheManager
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.Limit
 import org.springframework.data.jpa.domain.Specification
 
@@ -42,9 +44,11 @@ class LoanServiceSpec extends AbstractSpec {
 
     LoanRepository loanRepository = Mock()
 
+    ApplicationEventPublisher eventPublisher = Mock()
+
     @Subject
     LoanService loanService = new LoanService(clientService, loanRepository, config, clock, riskCheckerClient,
-        cacheManager)
+        cacheManager, eventPublisher)
 
     void setup() {
         loan.status = NOT_EVALUATED
@@ -64,6 +68,18 @@ class LoanServiceSpec extends AbstractSpec {
             loan.status == REJECTED
         where:
             reason << [RiskRejectionReason.AMOUNT_EXCEEDS, null]
+    }
+
+    void 'should publish how long the evaluation took once the decision is stored'() {
+        given:
+            loan.createdAt = DATE.minusSeconds(3)
+            riskCheckerClient.validate(_ as RiskValidationRequest) >> RiskValidationResponse.passed()
+        when:
+            loanService.validate(loan, CLIENT_ID)
+        then:
+            1 * loanRepository.save(loan) >> loan
+        then:
+            1 * eventPublisher.publishEvent(new LoanEvaluatedEvent(OPEN, null, Duration.ofSeconds(3)))
     }
 
     void 'should use the current time when the loan has no creation time yet'() {
