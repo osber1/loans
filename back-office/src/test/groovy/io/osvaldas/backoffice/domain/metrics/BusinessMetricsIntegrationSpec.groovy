@@ -1,8 +1,5 @@
 package io.osvaldas.backoffice.domain.metrics
 
-import static com.github.tomakehurst.wiremock.client.WireMock.okJson
-import static com.github.tomakehurst.wiremock.client.WireMock.post
-import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import static io.osvaldas.api.clients.Status.REGISTERED
 import static io.osvaldas.api.loans.Status.NOT_EVALUATED
 import static io.osvaldas.api.loans.Status.OPEN
@@ -145,11 +142,6 @@ class BusinessMetricsIntegrationSpec extends AbstractControllerSpec {
         loanRepository.save(buildLoanWithoutId(100.0, status).tap {
             client = savedClient
         })
-    }
-
-    private void riskCheckerAnswers(RiskValidationResponse response) {
-        wireMock.stubFor(post(urlPathEqualTo('/api/v1/validation'))
-            .willReturn(okJson(objectMapper.writeValueAsString(response))))
     }
 
     private Map<List<?>, Double> counts() {

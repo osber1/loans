@@ -8,27 +8,27 @@ import java.time.ZonedDateTime
 
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase
+import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
+import org.springframework.cache.CacheManager
+import org.springframework.cache.annotation.EnableCaching
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager
+import org.springframework.context.annotation.Bean
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.ContextConfiguration
 import org.testcontainers.containers.GenericContainer
-import org.testcontainers.spock.Testcontainers
 
 import io.osvaldas.backoffice.SharedPostgres
-import io.osvaldas.backoffice.infra.rest.AbstractControllerSpec.TestCacheConfig
 import io.osvaldas.backoffice.repositories.entities.Client
 import io.osvaldas.backoffice.repositories.entities.Loan
-import spock.lang.Shared
 import spock.lang.Specification
 
 @DataJpaTest
-@Testcontainers
 @ActiveProfiles('test')
 @AutoConfigureTestDatabase(replace = NONE)
 @ContextConfiguration(classes = TestCacheConfig)
 abstract class AbstractDatabaseSpec extends Specification {
 
-    @Shared
     @ServiceConnection
     static GenericContainer postgreSQLContainer = SharedPostgres.INSTANCE
 
@@ -66,6 +66,17 @@ abstract class AbstractDatabaseSpec extends Specification {
             personalCode = VALID_PERSONAL_CODE
             status = ACTIVE
         }
+    }
+
+    @EnableCaching
+    @TestConfiguration
+    static class TestCacheConfig {
+
+        @Bean
+        CacheManager cacheManager() {
+            new ConcurrentMapCacheManager('LoanResponse')
+        }
+
     }
 
 }
