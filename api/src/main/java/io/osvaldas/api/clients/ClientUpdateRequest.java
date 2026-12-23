@@ -10,7 +10,7 @@ public record ClientUpdateRequest(@NotBlank(message = "Id must be not empty.") S
                                   @NotBlank(message = "Last name must be not empty.") String lastName,
                                   @Email @NotBlank(message = "Email must be not empty.") String email,
                                   @NotBlank(message = "Phone number must be not empty.")
-                                  @MobilePhone(message = "Phone number must be 11 digits length and start with country code.") String phoneNumber,
+                                  @MobilePhone String phoneNumber,
                                   @NotNull(message = "Version must be not empty.") Long version) {
 
 }

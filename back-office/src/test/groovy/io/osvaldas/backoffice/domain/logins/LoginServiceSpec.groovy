@@ -329,7 +329,7 @@ class LoginServiceSpec extends AbstractControllerSpec {
             .withRequestBody(equalToJson("[${CLIENT_ROLE}]")))
         wireMock.verify(1, putRequestedFor(urlPathEqualTo(PASSWORD_EMAIL_PATH))
             .withQueryParam('client_id', equalTo('loans-web'))
-            .withQueryParam('redirect_uri', equalTo('http://localhost:8080/login-demo.html'))
+            .withQueryParam('redirect_uri', equalTo('http://localhost:8080/app/'))
             .withQueryParam('lifespan', equalTo('86400'))
             .withRequestBody(equalToJson('["UPDATE_PASSWORD"]')))
     }

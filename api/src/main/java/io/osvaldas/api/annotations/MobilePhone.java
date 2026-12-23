@@ -19,6 +19,6 @@ public @interface MobilePhone {
 
     Class<? extends Payload>[] payload() default {};
 
-    String message() default "Invalid phone number provided.";
+    String message() default "Phone number must be 11 digits length and start with country code.";
 
 }

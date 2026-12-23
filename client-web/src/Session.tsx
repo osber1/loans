@@ -77,7 +77,7 @@ export function Loading() {
   return <p role="status">Loading…</p>
 }
 
-function LoginFailed({ error: firstError }: { error: unknown }) {
+export function useLogin(firstError?: unknown) {
   const [error, setError] = useState(firstError)
   const [waiting, setWaiting] = useState(false)
 
@@ -91,6 +91,12 @@ function LoginFailed({ error: firstError }: { error: unknown }) {
       setWaiting(false)
     }
   }
+
+  return { error, waiting, logIn }
+}
+
+function LoginFailed({ error: firstError }: { error: unknown }) {
+  const { error, waiting, logIn } = useLogin(firstError)
 
   return (
     <>
