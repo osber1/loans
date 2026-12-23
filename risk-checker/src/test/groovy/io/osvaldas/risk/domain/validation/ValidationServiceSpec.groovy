@@ -3,24 +3,14 @@ package io.osvaldas.risk.domain.validation
 import static io.osvaldas.api.risk.validation.RiskRejectionReason.AMOUNT_EXCEEDS
 import static io.osvaldas.api.util.ExceptionMessages.AMOUNT_EXCEEDS as AMOUNT_EXCEEDS_MESSAGE
 
-import java.time.ZonedDateTime
-
 import io.osvaldas.api.risk.validation.RiskValidationRequest
 import io.osvaldas.api.risk.validation.RiskValidationResponse
-import spock.lang.Shared
 import spock.lang.Specification
 import spock.lang.Subject
 
 class ValidationServiceSpec extends Specification {
 
-    @Shared
-    BigDecimal amount = 55.5
-
-    @Shared
-    ZonedDateTime requestedAt = ZonedDateTime.parse('2022-10-11T23:30:00Z')
-
-    @Shared
-    RiskValidationRequest request = new RiskValidationRequest(1L, 'clientId', amount, 1L, requestedAt)
+    RiskValidationRequest request = new RiskValidationRequest(1L, 'clientId', 55.5, 1L, null)
 
     ValidationRule firstRule = Mock()
 

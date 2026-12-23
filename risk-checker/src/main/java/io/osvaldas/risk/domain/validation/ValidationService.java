@@ -21,14 +21,17 @@ public class ValidationService {
         String clientId = request.clientId();
         long loanId = request.loanId();
         log.info("Validating client {} loan {}.", clientId, loanId);
-        for (ValidationRule rule : rules) {
-            Optional<Rejection> rejection = rule.check(request);
-            if (rejection.isPresent()) {
-                log.info("Risk validation rejected for client {} with loan {}: {}", clientId, loanId, rejection.orElseThrow().message());
-                return RiskValidationResponse.rejected(rejection.orElseThrow().reason(), rejection.orElseThrow().message());
-            }
-        }
-        log.info("Client {} request successful.", clientId);
-        return RiskValidationResponse.passed();
+        return rules.stream()
+            .map(rule -> rule.check(request))
+            .flatMap(Optional::stream)
+            .findFirst()
+            .map(rejection -> {
+                log.info("Risk validation rejected for client {} with loan {}: {}", clientId, loanId, rejection.message());
+                return RiskValidationResponse.rejected(rejection.reason(), rejection.message());
+            })
+            .orElseGet(() -> {
+                log.info("Client {} request successful.", clientId);
+                return RiskValidationResponse.passed();
+            });
     }
 }

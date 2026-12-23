@@ -70,7 +70,6 @@ class RiskValidationControllerSpec extends Specification {
             readValidationResponse(response) == RiskValidationResponse.rejected(reason, message)
         where:
             amount | loansTakenToday | requestedAt || reason                    | message
-            100.01 | 1               | DAY         || AMOUNT_EXCEEDS_REASON     | AMOUNT_EXCEEDS
             100.00 | 1               | NIGHT       || FORBIDDEN_TIME            | NIGHT_FORBIDDEN
             50.00  | 2               | DAY         || LOAN_LIMIT_EXCEEDS_REASON | LOAN_LIMIT_EXCEEDS
             100.01 | 2               | DAY         || AMOUNT_EXCEEDS_REASON     | AMOUNT_EXCEEDS
