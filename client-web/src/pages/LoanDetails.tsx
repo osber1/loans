@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState, type RefObject } from 'react'
-import { ApiError, loan as loadLoan, postpone, type Loan, type Postpone } from '../api'
+import { loan as loadLoan, postpone, type Loan, type Postpone } from '../api'
 import { ErrorMessages } from '../ErrorMessages'
 import { formatAmount, formatDate } from '../format'
+import { ApiError } from '../http'
 import {
   BackToLoans, currentTerms, LoadingOrError, postponesByTime, STATUS_TEXT, useLoaded, useSendOnce,
 } from './loanShared'

@@ -9,7 +9,7 @@ export function TakeLoan() {
   const { waiting, error, send } = useSendOnce(
     (key) => takeLoan({ amount: Number(amount), termInMonths: Number(months) }, key),
     // Replaces the form in the history, so that Back leads to the list
-    ({ loan }) => { location.replace(`#/loans/${loan.id}`) },
+    (loan) => { location.replace(`#/loans/${loan.id}`) },
   )
 
   function submit(event: SubmitEvent) {

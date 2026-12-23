@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { ApiError, loan, loans, me, postpone, register, takeLoan } from './api'
+import { loan, loans, me, postpone, register, takeLoan } from './api'
+import { ApiError } from './http'
 import {
   bearer, CLIENT, ISSUER, json, newTokens, openAddress, requestKey, storeTokens, stubFetch, TOKEN_URL, unreachable,
 } from './testing'
@@ -35,10 +36,10 @@ test('reads the client and the loans with the token', async () => {
   expect(bearer(requests('/api/v1/me')[0]!)).toBe('Bearer access-1')
 })
 
-test.each([[200, false], [202, true]])('takeLoan with status %i gives checkedLater %s', async (status, checkedLater) => {
+test.each([200, 202])('takeLoan gives the loan of a %i', async (status) => {
   const { requests } = stubFetch({ [LOANS]: () => json(status, LOAN) })
 
-  expect(await takeLoan(REQUEST, 'key-1')).toEqual({ loan: LOAN, checkedLater })
+  expect(await takeLoan(REQUEST, 'key-1')).toEqual(LOAN)
 
   const [request] = requests(LOANS)
   expect(request).toMatchObject({ method: 'POST', body: JSON.stringify(REQUEST) })

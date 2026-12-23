@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type InputHTMLAttributes, type SubmitEvent } from 'react'
-import { ApiError, register, type Registration } from '../api'
+import { register, type Registration } from '../api'
 import { ErrorMessages } from '../ErrorMessages'
+import { ApiError } from '../http'
 
 type Field = InputHTMLAttributes<HTMLInputElement> & { name: keyof Registration; label: string }
 

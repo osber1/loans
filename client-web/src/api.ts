@@ -1,8 +1,6 @@
 import { accessToken, hasJustLoggedIn, login, replaceToken } from './auth'
 import { ApiError, send, type Answer } from './http'
 
-export { ApiError }
-
 export type Client = {
   id: string
   firstName: string
@@ -54,9 +52,8 @@ export async function loan(id: number): Promise<Loan> {
 
 export async function takeLoan(
   request: { amount: number; termInMonths: number }, key: string,
-): Promise<{ loan: Loan; checkedLater: boolean }> {
-  const answer = await call(LOANS, post(request, withKey(key)))
-  return { loan: read(answer), checkedLater: answer.status === 202 }
+): Promise<Loan> {
+  return read(await call(LOANS, post(request, withKey(key))))
 }
 
 export async function postpone(id: number, key: string): Promise<Postpone> {
