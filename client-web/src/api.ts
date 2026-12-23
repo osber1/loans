@@ -77,17 +77,16 @@ async function call(url: string, request: RequestInit = {}): Promise<Answer> {
   if (!token) {
     return leaveForLogin()
   }
-  const answer = await sendWithToken(url, request, token)
+  let answer = await sendWithToken(url, request, token)
+  if (answer.status === 401) {
+    const newToken = await replaceToken(token)
+    if (!newToken) {
+      return leaveForLogin()
+    }
+    answer = await sendWithToken(url, request, newToken)
+  }
   if (answer.status !== 401) {
     return requireSuccess(answer)
-  }
-  const newToken = await replaceToken(token)
-  if (!newToken) {
-    return leaveForLogin()
-  }
-  const secondAnswer = await sendWithToken(url, request, newToken)
-  if (secondAnswer.status !== 401) {
-    return requireSuccess(secondAnswer)
   }
   if (hasJustLoggedIn()) {
     throw new ApiError(401)
