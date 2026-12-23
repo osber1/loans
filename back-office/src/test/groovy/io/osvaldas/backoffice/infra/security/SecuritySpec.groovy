@@ -178,6 +178,7 @@ class SecuritySpec extends AbstractControllerSpec {
             GET    | '/api/v1/loans/1'
             POST   | '/api/v1/loans/extensions?loanId=1'
             GET    | "/api/v1/revisions/clients/${CLIENT_ID}"
+            GET    | "/api/v1/revisions/loans/${LOAN_ID}"
             GET    | '/api/v1/unknown'
     }
 

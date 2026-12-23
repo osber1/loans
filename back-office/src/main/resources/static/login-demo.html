@@ -103,7 +103,8 @@ called OAuth2 “authorization code flow”.</p>
 a token.</p>
 <h3>Who can log in</h3>
 <p><code>admin</code> / <code>admin</code> may use the API. <code>guest</code> / <code>guest</code> can log in too, but
-isn't allowed to use the API.</p>
+isn't allowed to use the API.
+A client logs in with their email address and may use only their own loans.</p>
 <p>If Keycloak still remembers you, it skips the password and sends you straight back.</p>
 <p class="actions"><button type="button" id="log-in">Log in</button></p>
 <div class="answer" id="login-answer"></div>
@@ -528,7 +529,8 @@ function showToken({ header, payload }) {
   byId('token-issuer').textContent = payload.iss;
   byId('token-expiry').textContent = new Date(payload.exp * 1000).toLocaleTimeString();
   byId('token-header').textContent = JSON.stringify(header, null, 2);
-  byId('token-payload').replaceChildren(...highlightedJson(payload, ['preferred_username', 'realm_access', 'iss', 'exp']));
+  byId('token-payload').replaceChildren(...highlightedJson(payload,
+    ['preferred_username', 'realm_access', 'iss', 'exp', ...isClient({ payload }) ? ['email'] : []]));
   showCountdown();
   setInterval(showCountdown, 1000);
 }
