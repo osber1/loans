@@ -2,6 +2,7 @@ dependencies {
     testImplementation(
         project(':api'),
         libs.rest.assured,
+        libs.rest.assured.json.path,
         libs.java.faker,
         libs.cucumber.java,
         libs.cucumber.junit.platform.engine,
