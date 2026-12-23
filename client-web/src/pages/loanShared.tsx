@@ -64,6 +64,9 @@ export function LoadingOrError({ error, onTryAgain }: { error: unknown; onTryAga
   )
 }
 
+// Any other error leaves open whether an earlier request with the same key has arrived
+const DEFINITE_REFUSALS = [400, 422]
+
 /**
  * Sends one request at a time. After a success it sends nothing more, because the page is about to change.
  * `onSuccess` isn't called when the client has left the page.
@@ -102,7 +105,7 @@ export function useSendOnce<T>(
         onSuccess(answer)
       }
     } catch (e) {
-      if (e instanceof ApiError && e.status >= 400 && e.status < 500) {
+      if (e instanceof ApiError && DEFINITE_REFUSALS.includes(e.status)) {
         keyRef.current = null
       }
       sending.current = false

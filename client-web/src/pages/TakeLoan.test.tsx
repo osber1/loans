@@ -194,6 +194,18 @@ test.each([
   expect(second).not.toBe(first)
 })
 
+test.each([403, 409])('keeps the key after a %i, which says nothing about an earlier request', async (status) => {
+  const { posts } = renderAt('#/loans/new', { [LOANS]: () => json(status, {}) })
+  await fillIn()
+
+  await sendAndSeeError('Try again later.')
+  await sendAndSeeError('Try again later.')
+
+  const [first, second] = posts(LOANS).map(requestKey)
+  expect(first).toMatch(/^[0-9a-f]{32}$/)
+  expect(second).toBe(first)
+})
+
 test('keeps the key when Keycloak refuses to renew the token, because that is no answer about the loan', async () => {
   const answers = [unreachable, () => json(400, { detail: REASON })]
   const renewals = [() => json(429, {}), () => newTokens(2)]
