@@ -17,10 +17,7 @@ import tools.jackson.databind.ObjectMapper
 
 import io.osvaldas.backoffice.AbstractSpec
 
-/**
- * Nothing listens on the port of the database. The other properties let the application start without it, as if the
- * database went down later.
- */
+/** The properties after the URL let the application start without a database. */
 @ActiveProfiles('test')
 @AutoConfigureMockMvc
 @SpringBootTest(properties = [

@@ -53,7 +53,6 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     static final String DATABASE_UNAVAILABLE = "The database is unavailable. Try again later.";
 
-    /** Connection exceptions, and the server shutting down, crashing or starting up. */
     private static final List<String> CONNECTION_FAILURE_STATES = List.of("08", "57P");
 
     @ExceptionHandler(ApiRequestException.class)
@@ -111,10 +110,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return withErrors(super.handleHandlerMethodValidationException(e, headers, status, request), errors);
     }
 
-    /**
-     * The same exception types also cover other failures, such as a full disk or Redis being down. Rethrowing makes Spring
-     * fall back to the default error response for them.
-     */
+    /** The same exception types also cover other failures, such as a full disk or Redis being down. */
     protected static void rethrowUnlessDatabaseUnavailable(NestedRuntimeException e) {
         if (!(e instanceof CannotCreateTransactionException) && !isConnectionFailure(e)) {
             throw e;
