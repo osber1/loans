@@ -1,3 +1,4 @@
+import com.github.gradle.node.npm.proxy.ProxySettings
 import com.github.gradle.node.npm.task.NpmTask
 
 plugins {
@@ -56,6 +57,8 @@ node {
     workDir = rootProject.layout.projectDirectory.dir('.gradle/nodejs')
     nodeProjectDir = rootProject.layout.projectDirectory.dir('client-web')
     npmInstallCommand = 'ci'
+    // CodeQL's build sets an empty proxy, which npm refuses
+    nodeProxySettings = ProxySettings.OFF
     // Otherwise the whole node_modules is the output of npmInstall, and Vite writes there too
     fastNpmInstall = true
 }
