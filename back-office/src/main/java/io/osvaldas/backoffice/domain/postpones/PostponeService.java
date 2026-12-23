@@ -6,6 +6,7 @@ import static io.osvaldas.backoffice.infra.configuration.BeansConfig.LOAN_RESPON
 
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -32,17 +33,22 @@ public class PostponeService {
 
     @Transactional
     @CacheEvict(cacheNames = LOAN_RESPONSE_CACHE, key = "#id")
-    public LoanPostpone postponeLoan(long id) {
+    public LoanPostpone postponeLoan(long id, @Nullable String key) {
         log.info("Postponing loan: {}", id);
-        Loan loan = getOpenLoan(id);
-        loan.postponeLoan(config.getPostponeDays(), config.getInterestIncrementFactor());
-        eventPublisher.publishEvent(new LoanPostponedEvent());
-        return loan.getLastLoanPostpone();
+        Loan loan = loanService.getLoanForUpdate(id);
+        return Optional.ofNullable(key)
+            .flatMap(loan::findLoanPostpone)
+            .orElseGet(() -> addPostpone(loan, key));
     }
 
-    private Loan getOpenLoan(long id) {
-        return Optional.of(loanService.getLoanForUpdate(id))
-            .filter(savedLoan -> OPEN == savedLoan.getStatus())
-            .orElseThrow(() -> new BadRequestException(LOAN_NOT_OPEN.formatted(id)));
+    private LoanPostpone addPostpone(Loan loan, @Nullable String key) {
+        if (OPEN != loan.getStatus()) {
+            throw new BadRequestException(LOAN_NOT_OPEN.formatted(loan.getId()));
+        }
+        loan.postponeLoan(config.getPostponeDays(), config.getInterestIncrementFactor());
+        LoanPostpone postpone = loan.getLastLoanPostpone();
+        postpone.setIdempotencyKey(key);
+        eventPublisher.publishEvent(new LoanPostponedEvent());
+        return postpone;
     }
 }

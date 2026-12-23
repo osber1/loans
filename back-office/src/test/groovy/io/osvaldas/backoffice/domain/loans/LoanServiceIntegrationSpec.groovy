@@ -8,6 +8,9 @@ import static io.osvaldas.api.loans.Status.REJECTED
 import static io.osvaldas.api.util.ExceptionMessages.LOAN_LIMIT_EXCEEDS
 import static java.time.ZoneOffset.UTC
 import static java.util.concurrent.TimeUnit.SECONDS
+import static org.springframework.http.HttpStatus.ACCEPTED
+import static org.springframework.http.HttpStatus.OK
+import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT
 import static org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED
 
 import java.sql.Timestamp
@@ -23,35 +26,48 @@ import java.util.concurrent.TimeoutException
 import org.spockframework.spring.SpringBean
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.Import
+import org.springframework.http.ResponseEntity
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.orm.ObjectOptimisticLockingFailureException
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
+import org.springframework.web.client.ResourceAccessException
 
+import io.osvaldas.api.exceptions.ApiRequestException
+import io.osvaldas.api.exceptions.RequestChangedException
 import io.osvaldas.api.exceptions.ValidationRuleException
+import io.osvaldas.api.loans.LoanRequest
+import io.osvaldas.api.loans.LoanResponse
 import io.osvaldas.api.loans.Status
 import io.osvaldas.api.risk.validation.RiskValidationRequest
 import io.osvaldas.api.risk.validation.RiskRejectionReason
 import io.osvaldas.api.risk.validation.RiskValidationResponse
+import io.osvaldas.backoffice.PublishedEvents
 import io.osvaldas.backoffice.domain.clients.ClientService
 import io.osvaldas.backoffice.domain.logins.LoginService
 import io.osvaldas.backoffice.domain.notifications.NotificationOutboxService
 import io.osvaldas.backoffice.infra.configuration.PropertiesConfig
+import io.osvaldas.backoffice.infra.rest.loans.LoanTaker
 import io.osvaldas.backoffice.repositories.AbstractDatabaseSpec
 import io.osvaldas.backoffice.repositories.ClientRepository
 import io.osvaldas.backoffice.repositories.LoanRepository
 import io.osvaldas.backoffice.repositories.entities.Client
 import io.osvaldas.backoffice.repositories.entities.Loan
+import io.osvaldas.backoffice.repositories.mapper.LoanMapperImpl
 import spock.lang.Rollup
 import spock.lang.Subject
 
-@Import([LoanService, ClientService])
+@Import([LoanService, ClientService, LoanTaker, LoanMapperImpl, PublishedEvents])
 @Transactional(propagation = NOT_SUPPORTED)
 class LoanServiceIntegrationSpec extends AbstractDatabaseSpec {
 
     static final int LOAN_LIMIT = 2
 
     static final int PARALLEL_REQUESTS = 6
+
+    static final String KEY = 'key'
+
+    static final LoanRequest REQUEST = new LoanRequest(50.50, 12)
 
     static final ZonedDateTime NOON = ZonedDateTime.parse('2022-03-15T12:00:00Z')
 
@@ -84,6 +100,12 @@ class LoanServiceIntegrationSpec extends AbstractDatabaseSpec {
     LoanService loanService
 
     @Autowired
+    LoanTaker loanTaker
+
+    @Autowired
+    PublishedEvents published
+
+    @Autowired
     ClientRepository clientRepository
 
     @Autowired
@@ -100,6 +122,10 @@ class LoanServiceIntegrationSpec extends AbstractDatabaseSpec {
     RiskValidationRequest sentRequest
 
     ExecutorService executor = Executors.newFixedThreadPool(PARALLEL_REQUESTS)
+
+    void setup() {
+        published.events.clear()
+    }
 
     void cleanup() {
         executor.shutdownNow()
@@ -215,6 +241,140 @@ class LoanServiceIntegrationSpec extends AbstractDatabaseSpec {
             attempt << (1..10)
     }
 
+    void 'should answer #answer with the first loan when it is #status and the request is repeated'() {
+        given:
+            stopClockAt(NOON)
+            clientRepository.save(client)
+        when:
+            LoanResponse first = loanTaker.takeLoan(VALID_CLIENT_ID, REQUEST, KEY).body
+            changeStatus(first.id(), status)
+            ResponseEntity<LoanResponse> repeated =
+                loanTaker.takeLoan(VALID_CLIENT_ID, new LoanRequest(50.5, 12), KEY)
+        then:
+            1 * riskCheckerClient.validate(_ as RiskValidationRequest) >> { riskAnswer() }
+        and:
+            repeated.statusCode == answer
+            repeated.body.id() == first.id()
+            repeated.body.status() == status
+        and:
+            loanRepository.count() == 1
+            published.events == [new LoanRequestedEvent()]
+        where:
+            status        | riskAnswer                                      || answer
+            OPEN          | { passedValidation() }                          || OK
+            CLOSED        | { passedValidation() }                          || OK
+            NOT_EVALUATED | { throw new ResourceAccessException('failed') } || ACCEPTED
+    }
+
+    void 'should accept a repeated request while the first one waits for the risk checker'() {
+        given:
+            stopClockAt(NOON)
+            clientRepository.save(client)
+            ResponseEntity<LoanResponse> repeated = null
+        when:
+            ResponseEntity<LoanResponse> first = loanTaker.takeLoan(VALID_CLIENT_ID, REQUEST, KEY)
+        then:
+            1 * riskCheckerClient.validate(_ as RiskValidationRequest) >> {
+                repeated = loanTaker.takeLoan(VALID_CLIENT_ID, REQUEST, KEY)
+                passedValidation()
+            }
+        and:
+            first.statusCode == OK
+            repeated.statusCode == ACCEPTED
+            repeated.body.id() == first.body.id()
+    }
+
+    void 'should refuse a repeated request with the reason of the first time'() {
+        given:
+            stopClockAt(NOON)
+            clientRepository.save(client)
+        when:
+            List<ApiRequestException> refusals = (1..2).collect { refusalOf(REQUEST) }
+        then:
+            1 * riskCheckerClient.validate(_ as RiskValidationRequest)
+                >> RiskValidationResponse.rejected(RiskRejectionReason.LOAN_LIMIT_EXCEEDS, LOAN_LIMIT_EXCEEDS)
+        and:
+            refusals*.message == [LOAN_LIMIT_EXCEEDS] * 2
+            refusals[1].httpStatus == refusals[0].httpStatus
+        and:
+            loanRepository.findAll()*.status == [REJECTED]
+    }
+
+    void 'should refuse a used key for #amount and #term months'() {
+        given:
+            stopClockAt(NOON)
+            clientRepository.save(client)
+        when:
+            loanTaker.takeLoan(VALID_CLIENT_ID, new LoanRequest(50.0, 12), KEY)
+            loanTaker.takeLoan(VALID_CLIENT_ID, new LoanRequest(amount, term), KEY)
+        then:
+            1 * riskCheckerClient.validate(_ as RiskValidationRequest) >> passedValidation()
+        and:
+            RequestChangedException e = thrown()
+            e.httpStatus == UNPROCESSABLE_CONTENT
+            e.message == 'You already sent this request with another amount or term. Check your loans first.'
+        and:
+            loanRepository.count() == 1
+        where:
+            amount | term
+            60.0   | 12
+            50.0   | 6
+    }
+
+    void 'should give every client an own loan for the same key'() {
+        given:
+            stopClockAt(NOON)
+            clientRepository.saveAll([client, buildOtherClient()])
+        when:
+            List<LoanResponse> loans = [VALID_CLIENT_ID, INVALID_CLIENT_ID].collect {
+                loanTaker.takeLoan(it, REQUEST, KEY).body
+            }
+        then:
+            2 * riskCheckerClient.validate(_ as RiskValidationRequest) >> passedValidation()
+        and:
+            loans*.id().toSet().size() == 2
+            loanRepository.findAllWithPostponesByClientId(INVALID_CLIENT_ID)*.id == [loans[1].id()]
+    }
+
+    void 'should give a new loan for every request without a key'() {
+        given:
+            stopClockAt(NOON)
+            clientRepository.save(client)
+        when:
+            List<LoanResponse> loans = [KEY, null, null].collect {
+                loanTaker.takeLoan(VALID_CLIENT_ID, REQUEST, it).body
+            }
+        then:
+            3 * riskCheckerClient.validate(_ as RiskValidationRequest) >> passedValidation()
+        and:
+            loans*.id().toSet().size() == 3
+            loanRepository.count() == 3
+    }
+
+    @Rollup
+    void 'should give one loan when the same key is sent twice at the same moment'() {
+        given:
+            stopClockAt(NOON)
+            riskCheckerClient.validate(_ as RiskValidationRequest) >> passedValidation()
+            clientRepository.save(client)
+            CountDownLatch start = new CountDownLatch(1)
+        when:
+            List<Future<Long>> requests = (1..2).collect {
+                executor.submit({
+                    start.await()
+                    loanTaker.takeLoan(VALID_CLIENT_ID, REQUEST, KEY).body.id()
+                } as Callable<Long>)
+            }
+            start.countDown()
+        then:
+            requests*.get(30, SECONDS).toSet() == loanRepository.findAll()*.id as Set
+        and:
+            loanRepository.count() == 1
+            published.events == [new LoanRequestedEvent()]
+        where:
+            attempt << (1..10)
+    }
+
     private void stopClockAt(ZonedDateTime time) {
         clock.instant() >> time.toInstant()
         clock.zone >> time.zone
@@ -224,7 +384,20 @@ class LoanServiceIntegrationSpec extends AbstractDatabaseSpec {
         loanService.addLoan(new Loan().tap {
             amount = 100.00
             termInMonths = 12
-        }, VALID_CLIENT_ID)
+        }, VALID_CLIENT_ID, null).loan()
+    }
+
+    private ApiRequestException refusalOf(LoanRequest request) {
+        try {
+            loanTaker.takeLoan(VALID_CLIENT_ID, request, KEY)
+            null
+        } catch (ApiRequestException e) {
+            e
+        }
+    }
+
+    private void changeStatus(long loanId, Status newStatus) {
+        loanRepository.save(loanRepository.findWithPostponesById(loanId).get().tap { status = newStatus })
     }
 
     private Status takeAndValidateLoan() {
