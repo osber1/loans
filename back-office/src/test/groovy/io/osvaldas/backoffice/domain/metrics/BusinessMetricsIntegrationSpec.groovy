@@ -132,12 +132,12 @@ class BusinessMetricsIntegrationSpec extends AbstractControllerSpec {
 
     Closure<?> loanRequest() {
         clientRepository.save(activeClientWithId)
-        return { loanService.addLoan(buildLoanWithoutId(100.0, NOT_EVALUATED), CLIENT_ID) }
+        return { loanService.addLoan(buildLoanWithoutId(100.0, NOT_EVALUATED), CLIENT_ID, null) }
     }
 
     Closure<?> postpone() {
         long loanId = saveLoan(OPEN).id
-        return { postponeService.postponeLoan(loanId) }
+        return { postponeService.postponeLoan(loanId, null) }
     }
 
     private Loan saveLoan(Status status) {

@@ -51,7 +51,8 @@ needs Keycloak to be running. The email of a deleted client stays taken in Keycl
 `PUT /api/v1/clients`.
 
 The addresses under `/api/v1/me` are for clients instead: they need the `client` role and an active client. A client sees
-only their own details and loans there, and can take or postpone a loan.
+only their own details and loans there, and can take or postpone a loan. Sending one of those two requests again with the same
+`Idempotency-Key` header gives the first result instead of another loan or postpone.
 
 These work without a login: the website, registering a client, the activation pages, Swagger UI, `/login-demo.html` and the
 actuator.

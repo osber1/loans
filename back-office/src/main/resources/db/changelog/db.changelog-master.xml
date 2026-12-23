@@ -188,4 +188,27 @@
         </rollback>
     </changeSet>
 
+    <changeSet id="idempotency-keys" author="osvaldas">
+        <addColumn tableName="loan">
+            <column name="idempotency_key" type="VARCHAR(64)"/>
+            <column name="rejection_message" type="VARCHAR(255)"/>
+        </addColumn>
+        <addColumn tableName="loan_postpone">
+            <column name="idempotency_key" type="VARCHAR(64)"/>
+        </addColumn>
+        <addUniqueConstraint tableName="loan" columnNames="client_id, idempotency_key"
+                             constraintName="uk_loan_client_id_idempotency_key"/>
+        <addUniqueConstraint tableName="loan_postpone" columnNames="loan_id, idempotency_key"
+                             constraintName="uk_loan_postpone_loan_id_idempotency_key"/>
+        <rollback>
+            <dropUniqueConstraint tableName="loan_postpone" constraintName="uk_loan_postpone_loan_id_idempotency_key"/>
+            <dropUniqueConstraint tableName="loan" constraintName="uk_loan_client_id_idempotency_key"/>
+            <dropColumn tableName="loan_postpone" columnName="idempotency_key"/>
+            <dropColumn tableName="loan">
+                <column name="idempotency_key"/>
+                <column name="rejection_message"/>
+            </dropColumn>
+        </rollback>
+    </changeSet>
+
 </databaseChangeLog>

@@ -52,21 +52,27 @@ export async function loan(id: number): Promise<Loan> {
   return read(await call(`${LOANS}/${id}`))
 }
 
-export async function takeLoan(request: { amount: number; termInMonths: number }): Promise<{ loan: Loan; checkedLater: boolean }> {
-  const answer = await call(LOANS, post(request))
+export async function takeLoan(
+  request: { amount: number; termInMonths: number }, key: string,
+): Promise<{ loan: Loan; checkedLater: boolean }> {
+  const answer = await call(LOANS, post(request, withKey(key)))
   return { loan: read(answer), checkedLater: answer.status === 202 }
 }
 
-export async function postpone(id: number): Promise<Postpone> {
-  return read(await call(`${LOANS}/${id}/extensions`, { method: 'POST' }))
+export async function postpone(id: number, key: string): Promise<Postpone> {
+  return read(await call(`${LOANS}/${id}/extensions`, { method: 'POST', headers: withKey(key) }))
 }
 
 export async function register(request: Registration): Promise<void> {
   requireSuccess(await send('/api/v1/clients', post(request)))
 }
 
-function post(body: object): RequestInit {
-  return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+function withKey(key: string) {
+  return { 'Idempotency-Key': key }
+}
+
+function post(body: object, headers: Record<string, string> = {}): RequestInit {
+  return { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
 }
 
 async function call(url: string, request: RequestInit = {}): Promise<Answer> {

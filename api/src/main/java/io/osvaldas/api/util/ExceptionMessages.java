@@ -20,6 +20,10 @@ public final class ExceptionMessages {
 
     public static final String LOAN_LIMIT_EXCEEDS = "Too many loans taken in a single day.";
 
+    public static final String REQUEST_CHANGED = "You already sent this request with another amount or term. Check your loans first.";
+
+    public static final String IDEMPOTENCY_KEY_INVALID = "The Idempotency-Key header must have 1 to 64 characters and not be blank.";
+
     public static final String EMAIL_IN_USE = "Another login already uses this email.";
 
     public static final String LOGIN_DETAILS_REFUSED = "The login service doesn't accept this client's name or email.";

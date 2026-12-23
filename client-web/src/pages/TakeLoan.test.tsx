@@ -1,6 +1,6 @@
-import { act, fireEvent, screen } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { currentAddress, json, unreachable } from '../testing'
+import { currentAddress, json, newTokens, requestKey, storeTokens, TOKEN_URL, unreachable } from '../testing'
 import { laterAnswer, LOANS, newLoan, REFUSED, renderAt, UNCHECKED } from './loanTesting'
 
 const REASON = 'The amount you are trying to borrow exceeds the max amount!'
@@ -148,4 +148,81 @@ test('an answer that comes after leaving the page does not open the loan', async
   await act(async () => { give(json(200, newLoan())); await new Promise((resolve) => setTimeout(resolve, 20)) })
 
   expect(currentAddress()).toBe('/app/#/loans')
+})
+
+async function sendAndSeeError(text: string) {
+  fireEvent.click(sendButton())
+  await waitFor(() => {
+    expect(sendButton().disabled).toBe(false)
+    expect(screen.getByRole('alert').textContent).toBe(text)
+  })
+}
+
+test('keeps the key until there is a definite answer, also with another amount', async () => {
+  const answers = [unreachable, () => json(503, {}), () => new Response('<h1>Hello</h1>'), () => json(200, newLoan())]
+  const { posts } = renderAt('#/loans/new', {
+    [LOANS]: () => answers.shift()!(),
+    [`${LOANS}/7`]: () => json(200, newLoan()),
+  })
+  await fillIn()
+  await sendAndSeeError('Try again later.')
+  await sendAndSeeError('Try again later.')
+  await fillIn('200')
+  await sendAndSeeError('Try again later.')
+  fireEvent.click(sendButton())
+  await screen.findByRole('heading', { name: 'Loan 7' })
+
+  const keys = posts(LOANS).map(requestKey)
+  expect(keys).toHaveLength(4)
+  expect(keys[0]).toMatch(/^[0-9a-f]{32}$/)
+  expect(new Set(keys).size).toBe(1)
+})
+
+test.each([
+  [400, REASON],
+  [422, 'You already sent this request with another amount or term. Check your loans first.'],
+])('shows the message of a %i and sends the next request with a new key', async (status, detail) => {
+  const { posts } = renderAt('#/loans/new', { [LOANS]: () => json(status, { detail }) })
+  await fillIn()
+
+  await sendAndSeeError(detail)
+  fireEvent.click(sendButton())
+  await waitFor(() => { expect(posts(LOANS)).toHaveLength(2) })
+
+  const [first, second] = posts(LOANS).map(requestKey)
+  expect(second).toMatch(/^[0-9a-f]{32}$/)
+  expect(second).not.toBe(first)
+})
+
+test.each([403, 409])('keeps the key after a %i, which says nothing about an earlier request', async (status) => {
+  const { posts } = renderAt('#/loans/new', { [LOANS]: () => json(status, {}) })
+  await fillIn()
+
+  await sendAndSeeError('Try again later.')
+  await sendAndSeeError('Try again later.')
+
+  const [first, second] = posts(LOANS).map(requestKey)
+  expect(first).toMatch(/^[0-9a-f]{32}$/)
+  expect(second).toBe(first)
+})
+
+test('keeps the key when Keycloak refuses to renew the token, because that is no answer about the loan', async () => {
+  const answers = [unreachable, () => json(400, { detail: REASON })]
+  const renewals = [() => json(429, {}), () => newTokens(2)]
+  const { posts } = renderAt('#/loans/new', {
+    [LOANS]: () => answers.shift()!(),
+    [TOKEN_URL]: () => renewals.shift()!(),
+  })
+  await fillIn()
+  await sendAndSeeError('Try again later.')
+
+  storeTokens({ expiresAt: Date.now() })
+  await sendAndSeeError('Try again later.')
+  expect(renewals).toHaveLength(1)
+  await sendAndSeeError(REASON)
+
+  const [first, second] = posts(LOANS).map(requestKey)
+  expect(posts(LOANS)).toHaveLength(2)
+  expect(first).toMatch(/^[0-9a-f]{32}$/)
+  expect(second).toBe(first)
 })

@@ -121,7 +121,8 @@ async function requestTokens(parameters: Record<string, string>) {
 function storeTokens(status: number, body: unknown, loggedInAt: number) {
   const answer = body as Partial<TokenAnswer> | null | undefined
   if (status !== 200 || !answer?.access_token || !answer.refresh_token || !answer.id_token || !answer.expires_in) {
-    throw new ApiError(status)
+    // Without the status, which would look like the answer to the request that needs the token
+    throw new ApiError()
   }
   store(TOKENS_KEY, {
     accessToken: answer.access_token,
@@ -134,10 +135,10 @@ function storeTokens(status: number, body: unknown, loggedInAt: number) {
 }
 
 async function findIssuer() {
-  const { status, body } = await send('/.well-known/oauth-protected-resource')
+  const { body } = await send('/.well-known/oauth-protected-resource')
   const issuer = (body as { authorization_servers?: string[] } | null | undefined)?.authorization_servers?.[0]
   if (!issuer) {
-    throw new ApiError(status)
+    throw new ApiError()
   }
   return issuer
 }

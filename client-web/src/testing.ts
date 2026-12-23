@@ -81,3 +81,7 @@ export function form(request: RequestInit | undefined) {
 export function bearer(request: RequestInit) {
   return new Headers(request.headers).get('Authorization')
 }
+
+export function requestKey(request: RequestInit) {
+  return new Headers(request.headers).get('Idempotency-Key')
+}

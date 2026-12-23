@@ -45,6 +45,6 @@ public class LoansController {
 
     @PostMapping("loans")
     public ResponseEntity<LoanResponse> takeLoan(@RequestParam String clientId, @Valid @RequestBody LoanRequest request) {
-        return loanTaker.takeLoan(clientId, request);
+        return loanTaker.takeLoan(clientId, request, null);
     }
 }
