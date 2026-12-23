@@ -36,6 +36,8 @@ Then try it in [Swagger UI](http://localhost:8080/swagger-ui.html):
 2) Take a loan.
 3) Postpone the loan.
 
+To see how a login with Keycloak works, open the [step by step login page](http://localhost:8080/login-demo.html).
+
 ## Build and test
 
 ```shell
