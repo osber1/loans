@@ -55,6 +55,10 @@ spring:
       include-binding-errors: always
 
 management:
+  metrics:
+    distribution:
+      slo:
+        "[http.server.requests]": 1ms,2ms,5ms,10ms,25ms,50ms,100ms,250ms,500ms,1s,2500ms,3500ms,5s,10s
   endpoints:
     web:
       exposure:

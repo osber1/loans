@@ -6,6 +6,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import static io.osvaldas.api.clients.Status.REGISTERED
 import static io.osvaldas.api.loans.Status.NOT_EVALUATED
 import static io.osvaldas.api.loans.Status.OPEN
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 
 import java.time.ZonedDateTime
 
@@ -106,6 +107,15 @@ class BusinessMetricsIntegrationSpec extends AbstractControllerSpec {
             thrown(ObjectOptimisticLockingFailureException)
         and:
             increasesSince(before) == [:]
+    }
+
+    void 'should publish response time buckets'() {
+        given:
+            mockMvc.perform(get('/api/v1/loans').param('clientId', CLIENT_ID))
+        when:
+            String metrics = mockMvc.perform(get('/actuator/prometheus')).andReturn().response.contentAsString
+        then:
+            metrics =~ /http_server_requests_seconds_bucket\{.*uri="\/api\/v1\/loans".*le="10.0"/
     }
 
     Closure<?> registration() {
