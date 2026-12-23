@@ -2,10 +2,8 @@ package io.osvaldas.api.risk.validation;
 
 public record RiskValidationResponse(boolean success, RiskRejectionReason reason, String message) {
 
-    public static final String PASSED_MESSAGE = "Risk validation passed.";
-
     public static RiskValidationResponse passed() {
-        return new RiskValidationResponse(true, null, PASSED_MESSAGE);
+        return new RiskValidationResponse(true, null, "Risk validation passed.");
     }
 
     public static RiskValidationResponse rejected(RiskRejectionReason reason, String message) {
