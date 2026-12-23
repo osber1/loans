@@ -138,3 +138,17 @@ div.error {
     padding: 28px 20px;
   }
 }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+a.button {
+  text-decoration: none;
+}
+
+h1:focus {
+  outline: none;
+}
