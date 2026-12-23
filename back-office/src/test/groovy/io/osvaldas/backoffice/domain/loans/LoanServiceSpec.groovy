@@ -4,6 +4,8 @@ import static io.osvaldas.api.loans.Status.NOT_EVALUATED
 import static io.osvaldas.api.loans.Status.OPEN
 import static io.osvaldas.api.loans.Status.REJECTED
 import static java.util.Optional.of
+import static org.springframework.http.HttpStatus.BAD_REQUEST
+import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE
 
 import java.time.Clock
 import java.time.Duration
@@ -13,8 +15,11 @@ import org.springframework.cache.CacheManager
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.Limit
 import org.springframework.data.jpa.domain.Specification
+import org.springframework.web.client.HttpClientErrorException
+import org.springframework.web.client.HttpServerErrorException
+import org.springframework.web.client.ResourceAccessException
+import org.springframework.web.client.RestClientException
 
-import feign.FeignException
 import io.osvaldas.api.exceptions.ValidationRuleException
 import io.osvaldas.api.risk.validation.RiskValidationRequest
 import io.osvaldas.api.risk.validation.RiskRejectionReason
@@ -91,9 +96,8 @@ class LoanServiceSpec extends AbstractSpec {
                 >> RiskValidationResponse.passed()
     }
 
-    void 'should report an unavailable risk checker for status #status'() {
+    void 'should report an unavailable risk checker for #failure.class.simpleName'() {
         given:
-            FeignException failure = new FeignException(status, 'failed') { }
             riskCheckerClient.validate(_ as RiskValidationRequest) >> { throw failure }
         when:
             loanService.validate(loan, CLIENT_ID)
@@ -103,24 +107,35 @@ class LoanServiceSpec extends AbstractSpec {
         and:
             loan.status == NOT_EVALUATED
         where:
-            status << [-1, 0, 500, 503]
+            failure << [new ResourceAccessException('failed'), new HttpServerErrorException(SERVICE_UNAVAILABLE)]
     }
 
-    void 'should keep the loan and pass on the failure when the risk checker answers #status'() {
+    void 'should keep the loan and pass on the failure on #failure.class.simpleName'() {
         given:
-            FeignException failure = new FeignException(status, 'failed') { }
             riskCheckerClient.validate(_ as RiskValidationRequest) >> { throw failure }
         when:
             loanService.validate(loan, CLIENT_ID)
         then:
-            FeignException e = thrown()
+            RestClientException e = thrown()
             e.is(failure)
         and:
             loan.status == NOT_EVALUATED
         and:
             1 * loanResponseCache.evict(LOAN_ID)
         where:
-            status << [400, 499]
+            failure << [new HttpClientErrorException(BAD_REQUEST), new RestClientException('failed')]
+    }
+
+    void 'should not pass on what an unreadable answer of the risk checker contains'() {
+        given:
+            riskCheckerClient.validate(_ as RiskValidationRequest)
+                >> { throw new RestClientException('failed', new IllegalStateException('answer')) }
+        when:
+            loanService.validate(loan, CLIENT_ID)
+        then:
+            RestClientException e = thrown()
+            e.message == 'IllegalStateException'
+            e.cause == null
     }
 
     void 'should return loans created before the given age'() {

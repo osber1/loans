@@ -2,6 +2,7 @@ package io.osvaldas.backoffice.domain.logins
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import static com.github.tomakehurst.wiremock.client.WireMock.badRequest
+import static com.github.tomakehurst.wiremock.client.WireMock.created
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson
 import static com.github.tomakehurst.wiremock.client.WireMock.get
@@ -28,6 +29,7 @@ import java.util.concurrent.Semaphore
 
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.web.client.RestClientException
 
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder
 
@@ -36,8 +38,6 @@ import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.classic.spi.ThrowableProxyUtil
 import ch.qos.logback.core.read.ListAppender
-
-import feign.FeignException
 
 import io.osvaldas.api.exceptions.ApiRequestException
 import io.osvaldas.backoffice.infra.configuration.KeycloakProperties
@@ -51,7 +51,7 @@ class LoginServiceSpec extends AbstractControllerSpec {
     static final String SECRET = 'back-office-secret'
 
     static final List<String> LOGGERS =
-        ['io.osvaldas', 'feign', 'org.springframework.cloud.openfeign', 'org.springframework.web']
+        ['io.osvaldas', 'org.springframework.http', 'org.springframework.web', 'sun.net.www']
 
     static final ResponseDefinitionBuilder REFUSED_EMAIL = badRequest()
         .withBody(/{"errorMessage":"error-invalid-email","params":["email","${CLIENT_EMAIL}"]}/)
@@ -174,6 +174,15 @@ class LoginServiceSpec extends AbstractControllerSpec {
             CLIENT_ROLE_PATH    | get(urlPathEqualTo(CLIENT_ROLE_PATH))     | '"client"'
     }
 
+    void 'should report Keycloak as unavailable when it does not tell the id of the new login'() {
+        given:
+            wireMock.stubFor(post(urlPathEqualTo(LOGINS_PATH)).willReturn(created()))
+        when:
+            loginService.create(activeClientWithId)
+        then:
+            thrown(LoginServiceUnavailableException)
+    }
+
     void 'should leave Keycloak alone when a client without a login is #action'() {
         when:
             change(loginService, activeClientWithId)
@@ -240,7 +249,7 @@ class LoginServiceSpec extends AbstractControllerSpec {
         where:
             end       | answer
             'succeed' | { new KeycloakClient.Token(SERVICE_ACCOUNT_TOKEN) }
-            'fail'    | { throw new FeignException(500, 'failed') { } }
+            'fail'    | { throw new RestClientException('failed') }
             'break'   | { throw new IllegalStateException('failed') }
     }
 

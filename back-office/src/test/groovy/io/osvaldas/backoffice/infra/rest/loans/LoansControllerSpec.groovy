@@ -10,6 +10,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.serviceUnavailable
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import static com.github.tomakehurst.wiremock.http.Fault.CONNECTION_RESET_BY_PEER
 import static com.github.tomakehurst.wiremock.http.Fault.MALFORMED_RESPONSE_CHUNK
+import static com.github.tomakehurst.wiremock.http.Fault.RANDOM_DATA_THEN_CLOSE
 import static io.osvaldas.api.clients.Status.ACTIVE
 import static io.osvaldas.api.clients.Status.DELETED
 import static io.osvaldas.api.clients.Status.INACTIVE
@@ -203,6 +204,7 @@ class LoansControllerSpec extends AbstractControllerSpec {
             'fails'           | serverError()
             'is unavailable'  | serviceUnavailable()
             'gives no answer' | aResponse().withFault(CONNECTION_RESET_BY_PEER)
+            'sends garbage'   | aResponse().withFault(RANDOM_DATA_THEN_CLOSE)
     }
 
     void 'should keep the loan to be evaluated later when risk checker does not answer in time'() {

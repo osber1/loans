@@ -4,6 +4,9 @@ server:
 logging:
   file:
     name: logs/back-office.log
+  level:
+    # Its debug messages have the Authorization header
+    sun.net.www.protocol.http.HttpURLConnection: info
 
 spring:
   output:
@@ -32,16 +35,19 @@ spring:
       pool:
         size: 3
 
-  cloud:
-    openfeign:
-      client:
-        config:
-          risk-checker:
-            connect-timeout: 2000
-            read-timeout: 5000
-          keycloak:
-            connect-timeout: 2000
-            read-timeout: 5000
+  http:
+    clients:
+      imperative:
+        factory: simple
+    serviceclient:
+      risk-checker:
+        base-url: ${risk.checker.url}
+        connect-timeout: 2s
+        read-timeout: 5s
+      keycloak:
+        base-url: ${keycloak.url}
+        connect-timeout: 2s
+        read-timeout: 5s
 
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.xml

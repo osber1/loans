@@ -16,6 +16,7 @@ errorprone = { id = "net.ltgt.errorprone", version = "5.2.0" }
 
 [libraries]
 spring_boot_starter_web = { module = "org.springframework.boot:spring-boot-starter-web" }
+spring_boot_starter_restclient = { module = "org.springframework.boot:spring-boot-starter-restclient" }
 spring_boot_starter_test = { module = "org.springframework.boot:spring-boot-starter-test" }
 spring_boot_starter_rabbitmq = { module = "org.springframework.boot:spring-boot-starter-rabbitmq" }
 spring_boot_starter_mail = { module = "org.springframework.boot:spring-boot-starter-mail" }
@@ -42,10 +43,6 @@ spock_core = { module = "org.spockframework:spock-core", version.ref = "spock" }
 spock_spring = { module = "org.spockframework:spock-spring", version.ref = "spock" }
 
 wiremock = { module = "org.wiremock.integrations:wiremock-spring-boot", version = "4.4.3" }
-
-feign = { module = "org.springframework.cloud:spring-cloud-starter-openfeign" }
-feign_micrometer = { module = "io.github.openfeign:feign-micrometer" }
-
 
 open_api = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version = "3.2.1" }
 

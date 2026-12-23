@@ -16,8 +16,9 @@ import org.springframework.http.ProblemDetail
 import org.springframework.jdbc.CannotGetJdbcConnectionException
 import org.springframework.orm.jpa.JpaSystemException
 import org.springframework.transaction.CannotCreateTransactionException
+import org.springframework.web.client.ResourceAccessException
+import org.springframework.web.client.RestClientException
 
-import feign.FeignException
 import io.osvaldas.backoffice.AbstractSpec
 import spock.lang.Subject
 
@@ -46,17 +47,15 @@ class ApiExceptionHandlerSpec extends AbstractSpec {
             null                    || ApiExceptionHandler.DATA_CONFLICT
     }
 
-    void 'should map feign exception with status #feignStatus to #expectedStatus'() {
+    void 'should map #exception.class.simpleName to #expectedStatus'() {
         when:
-            ProblemDetail problem = handler.handleFeignException(
-                new FeignException(feignStatus, 'failed') { })
+            ProblemDetail problem = handler.handleRestClientException(exception)
         then:
             problem.status == expectedStatus.value()
         where:
-            feignStatus || expectedStatus
-            500         || BAD_GATEWAY
-            400         || BAD_GATEWAY
-            -1          || SERVICE_UNAVAILABLE
+            exception                             || expectedStatus
+            new RestClientException('failed')     || BAD_GATEWAY
+            new ResourceAccessException('failed') || SERVICE_UNAVAILABLE
     }
 
     void 'should map #type.simpleName caused by #cause to service unavailable'() {

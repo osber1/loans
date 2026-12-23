@@ -35,11 +35,12 @@ import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
-import feign.FeignException;
 import io.osvaldas.api.exceptions.ApiRequestException;
 import lombok.extern.slf4j.Slf4j;
 
@@ -80,11 +81,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(CONFLICT, isPersonalCodeViolation(e) ? CLIENT_ALREADY_EXIST : DATA_CONFLICT, e);
     }
 
-    @ExceptionHandler(FeignException.class)
-    public ProblemDetail handleFeignException(FeignException e) {
-        return e.status() > 0
-            ? problem(BAD_GATEWAY, DOWNSTREAM_ERROR, e)
-            : problem(SERVICE_UNAVAILABLE, DOWNSTREAM_UNAVAILABLE, e);
+    @ExceptionHandler(RestClientException.class)
+    public ProblemDetail handleRestClientException(RestClientException e) {
+        return e instanceof ResourceAccessException
+            ? problem(SERVICE_UNAVAILABLE, DOWNSTREAM_UNAVAILABLE, e)
+            : problem(BAD_GATEWAY, DOWNSTREAM_ERROR, e);
     }
 
     @ExceptionHandler({

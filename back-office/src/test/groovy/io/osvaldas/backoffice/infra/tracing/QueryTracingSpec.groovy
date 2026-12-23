@@ -124,7 +124,7 @@ class QueryTracingSpec extends AbstractControllerSpec {
             response.status == SERVICE_UNAVAILABLE.value()
         and:
             List<SpanData> spans = spanExporter.finishedSpanItems
-            List<SpanData> calls = spans.findAll { it.kind == CLIENT && it.name =~ /(?i)^http / }
+            List<SpanData> calls = spans.findAll { it.kind == CLIENT && it.name.startsWith('http ') }
             calls.size() == count
             calls.every { !describe(it).contains(CLIENT_ID) && !describe(it).contains(LOGIN_ID) }
             hasNoPersonalData(spans)
