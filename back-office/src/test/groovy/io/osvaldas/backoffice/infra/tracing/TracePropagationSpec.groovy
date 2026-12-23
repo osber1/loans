@@ -68,7 +68,7 @@ class TracePropagationSpec extends AbstractControllerSpec {
             rabbitAdmin.purgeQueue(QUEUE)
         when:
             MockHttpServletResponse response = perform(post('/api/v1/clients'),
-                buildClientRequest(NAME, SURNAME, CLIENT_PERSONAL_CODE, CLIENT_EMAIL, CLIENT_PHONE_NUMBER), '01')
+                buildClientRequest(), '01')
         then:
             response.status < 300
         and:

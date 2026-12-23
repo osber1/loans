@@ -65,11 +65,8 @@ lombok = { module = "org.projectlombok:lombok" }
 mapstruct = { module = "org.mapstruct:mapstruct", version.ref = "mapstruct" }
 mapstruct_processor = { module = "org.mapstruct:mapstruct-processor", version.ref = "mapstruct" }
 
-testcontainers_spock = { module = "org.testcontainers:testcontainers-spock" }
 testcontainers_postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
 testcontainers_rabbitmq = { module = "org.testcontainers:testcontainers-rabbitmq" }
-
-hibernate_processor = { module = "org.hibernate.orm:hibernate-processor" }
 
 cucumber_java = { module = "io.cucumber:cucumber-java", version.ref = "cucumber" }
 cucumber_junit_platform_engine = { module = "io.cucumber:cucumber-junit-platform-engine", version.ref = "cucumber" }

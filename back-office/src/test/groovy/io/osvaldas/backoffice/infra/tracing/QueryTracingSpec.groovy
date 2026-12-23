@@ -12,7 +12,6 @@ import static io.opentelemetry.api.trace.StatusCode.ERROR
 import static java.util.concurrent.CompletableFuture.supplyAsync
 import static org.springframework.http.HttpStatus.CONFLICT
 import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE
-import static org.springframework.http.MediaType.APPLICATION_JSON
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 
 import java.util.concurrent.CompletableFuture
@@ -142,14 +141,6 @@ class QueryTracingSpec extends AbstractControllerSpec {
 
     private static String describe(SpanData span) {
         [span.name, span.attributes, span.events*.name, span.events*.attributes, span.status].toString()
-    }
-
-    private MockHttpServletResponse registerClient() {
-        mockMvc.perform(post('/api/v1/clients')
-            .content(objectMapper.writeValueAsString(
-                buildClientRequest(NAME, SURNAME, CLIENT_PERSONAL_CODE, CLIENT_EMAIL, CLIENT_PHONE_NUMBER)))
-            .contentType(APPLICATION_JSON))
-            .andReturn().response
     }
 
     @TestConfiguration

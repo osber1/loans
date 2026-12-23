@@ -16,6 +16,8 @@ import static java.time.Instant.parse
 import static java.time.ZoneId.of
 import static org.springframework.http.HttpHeaders.AUTHORIZATION
 import static org.springframework.http.HttpHeaders.LOCATION
+import static org.springframework.http.MediaType.APPLICATION_JSON
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post as sendPost
 
 import java.time.Clock
 
@@ -31,6 +33,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.cache.CacheManager
 import org.springframework.context.annotation.Bean
+import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.ContextConfiguration
@@ -172,12 +175,15 @@ abstract class AbstractControllerSpec extends AbstractSpec {
         wireMock.stubFor(post(urlPathEqualTo(RISK_CHECKER_PATH)).willReturn(response))
     }
 
-    ClientRegisterRequest buildClientRequest(String clientName,
-                                             String clientSurname,
-                                             String clientCode,
-                                             String clientEmail,
-                                             String clientPhoneNumber) {
-        new ClientRegisterRequest(clientName, clientSurname, clientEmail, clientPhoneNumber, clientCode)
+    MockHttpServletResponse registerClient() {
+        mockMvc.perform(sendPost('/api/v1/clients')
+            .content(objectMapper.writeValueAsString(buildClientRequest()))
+            .contentType(APPLICATION_JSON))
+            .andReturn().response
+    }
+
+    ClientRegisterRequest buildClientRequest() {
+        new ClientRegisterRequest(NAME, SURNAME, CLIENT_EMAIL, CLIENT_PHONE_NUMBER, CLIENT_PERSONAL_CODE)
     }
 
     LoanRequest buildLoanRequest(BigDecimal loanAmount) {

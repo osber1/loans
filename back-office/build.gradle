@@ -29,15 +29,13 @@ dependencies {
     )
 
     annotationProcessor(
-        libs.mapstruct.processor,
-        libs.hibernate.processor
+        libs.mapstruct.processor
     )
 
     testImplementation(
         libs.groovy.json,
         libs.spock.spring,
         libs.spring.boot.testcontainers,
-        libs.testcontainers.spock,
         libs.testcontainers.postgresql,
         libs.testcontainers.rabbitmq,
         libs.spring.boot.cache.test,

@@ -3,8 +3,6 @@ package io.osvaldas.backoffice.infra.exception
 import static io.osvaldas.backoffice.infra.exception.ApiExceptionHandler.DATABASE_UNAVAILABLE
 import static java.util.concurrent.CompletableFuture.supplyAsync
 import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE
-import static org.springframework.http.MediaType.APPLICATION_JSON
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 
 import java.util.concurrent.CompletableFuture
 
@@ -41,14 +39,6 @@ class DatabaseConnectionLossSpec extends AbstractControllerSpec {
         then:
             response.status == SERVICE_UNAVAILABLE.value()
             objectMapper.readValue(response.contentAsString, Map).detail == DATABASE_UNAVAILABLE
-    }
-
-    private MockHttpServletResponse registerClient() {
-        mockMvc.perform(post('/api/v1/clients')
-            .content(objectMapper.writeValueAsString(
-                buildClientRequest(NAME, SURNAME, CLIENT_PERSONAL_CODE, CLIENT_EMAIL, CLIENT_PHONE_NUMBER)))
-            .contentType(APPLICATION_JSON))
-            .andReturn().response
     }
 
 }
