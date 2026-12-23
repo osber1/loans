@@ -10,7 +10,6 @@ spring:
     ansi:
       enabled: ALWAYS
   rabbitmq:
-    host: localhost
     listener:
       simple:
         observation-enabled: true
@@ -21,17 +20,9 @@ spring:
           max-retries: 3
           initial-interval: 1s
           multiplier: 2
-          max-interval: 10s
   mail:
     host: localhost
     port: 1025
-    protocol: smtp
-    properties:
-      mail:
-        smtp:
-          auth: false
-          starttls:
-            enable: false
 
 management:
   endpoints:
@@ -42,8 +33,6 @@ management:
   endpoint:
     health:
       show-details: always
-      probes:
-        enabled: true
   info:
     env:
       enabled: true

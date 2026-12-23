@@ -27,8 +27,6 @@ management:
   endpoint:
     health:
       show-details: always
-      probes:
-        enabled: true
   info:
     env:
       enabled: true
@@ -39,7 +37,6 @@ management:
           endpoint: http://localhost:4318/v1/traces
 
 application:
-  timeZone: Europe/Vilnius
   loanLimitPerDay: 30
   maxAmount: 100
   forbiddenHourFrom: 0

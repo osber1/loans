@@ -1,6 +1,3 @@
-server:
-  port: 8080
-
 logging:
   file:
     name: logs/back-office.log
@@ -49,12 +46,10 @@ spring:
     change-log: classpath:db/changelog/db.changelog-master.xml
 
   rabbitmq:
-    host: localhost
     connection-timeout: 2s
     publisher-confirm-type: correlated
     publisher-returns: true
     template:
-      mandatory: true
       observation-enabled: true
   security:
     oauth2:
@@ -85,8 +80,6 @@ management:
   endpoint:
     health:
       show-details: always
-      probes:
-        enabled: true
   info:
     env:
       enabled: true
@@ -115,7 +108,6 @@ info:
     java: Java 25
 
 application:
-  timeZone: Europe/Vilnius
   interestRate: 10
   interestIncrementFactor: 1.5
   postponeDays: 7
