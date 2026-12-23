@@ -23,6 +23,23 @@ body {
   overflow-wrap: break-word;
 }
 
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 24px 16px 0;
+}
+
+.brand {
+  margin-right: auto;
+  color: var(--heading);
+  font-size: 20px;
+  font-weight: 700;
+}
+
 main {
   max-width: 520px;
   margin: 0 auto;
@@ -59,6 +76,15 @@ a {
   cursor: pointer;
 }
 
+.button.secondary {
+  background: var(--surface);
+  color: var(--primary);
+}
+
+.header .button {
+  padding: 8px 16px;
+}
+
 .button:disabled {
   opacity: 0.6;
   cursor: default;
@@ -92,6 +118,14 @@ a {
   font-size: 14px;
   font-weight: 400;
   line-height: 22px;
+}
+
+div.error {
+  margin-bottom: 20px;
+}
+
+.error p {
+  margin: 0;
 }
 
 :focus-visible {
