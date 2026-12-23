@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { loan, loans, me, postpone, register, takeLoan } from './api'
 import { ApiError } from './http'
 import {
@@ -15,11 +15,6 @@ beforeEach(() => {
   sessionStorage.clear()
   assign = openAddress('/app/#/loans/new')
   storeTokens()
-})
-
-afterEach(() => {
-  vi.restoreAllMocks()
-  vi.unstubAllGlobals()
 })
 
 test('reads the client and the loans with the token', async () => {

@@ -8,5 +8,7 @@ export default defineConfig({
     environment: 'jsdom',
     // Testing Library removes the rendered page after each test only when it finds a global afterEach
     globals: true,
+    restoreMocks: true,
+    unstubGlobals: true,
   },
 })

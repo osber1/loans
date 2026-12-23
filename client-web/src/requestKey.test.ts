@@ -1,9 +1,5 @@
-import { afterEach, expect, test, vi } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { newRequestKey } from './requestKey'
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
 
 test('makes a new key each time, also where the browser has no randomUUID and subtle', () => {
   const real = crypto

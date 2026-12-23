@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { beforeEach, expect, test } from 'vitest'
 import { CLIENT, json, openAddress, stubFetch, unreachable } from '../testing'
 import { Register } from './Register'
 
@@ -15,10 +15,6 @@ const INPUT = {
 beforeEach(() => {
   sessionStorage.clear()
   openAddress('/app/#/register')
-})
-
-afterEach(() => {
-  vi.unstubAllGlobals()
 })
 
 function field(label: string) {

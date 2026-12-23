@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { StrictMode } from 'react'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { Session, useClient } from './Session'
 import { CLIENT, ISSUER, json, newTokens, openAddress, storeTokens, stubFetch, TOKEN_URL } from './testing'
 
@@ -9,10 +9,6 @@ let assign: ReturnType<typeof openAddress>
 beforeEach(() => {
   sessionStorage.clear()
   assign = openAddress('/app/')
-})
-
-afterEach(() => {
-  vi.unstubAllGlobals()
 })
 
 function Name() {

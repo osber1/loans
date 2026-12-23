@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import type { Loan } from '../api'
 import { json, requestKey, unreachable } from '../testing'
 import { laterAnswer, LOANS, newLoan, REFUSED, renderAt, UNCHECKED } from './loanTesting'
@@ -9,10 +9,6 @@ const EXTENSIONS = `${LOAN}/extensions`
 const WARNING = 'This moves the return date and raises the interest.'
 const FIRST = { id: 1, returnDate: '2027-12-30T12:00:00Z', interestRate: 15 }
 const SECOND = { id: 2, returnDate: '2028-01-06T12:00:00Z', interestRate: 22.5 }
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
 
 function show(loan: Loan, postpone: () => Response | Promise<Response> = () => json(200, FIRST)) {
   return renderAt('#/loans/7', { [LOAN]: () => json(200, loan), [EXTENSIONS]: postpone })

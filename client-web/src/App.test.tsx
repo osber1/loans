@@ -1,14 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App'
 import { CLIENT, currentAddress, ISSUER, json, openAddress, storeTokens, stubFetch, unreachable } from './testing'
 
 beforeEach(() => {
   sessionStorage.clear()
-})
-
-afterEach(() => {
-  vi.unstubAllGlobals()
 })
 
 function renderAt(address: string) {

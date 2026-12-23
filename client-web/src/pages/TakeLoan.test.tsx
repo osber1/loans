@@ -1,13 +1,9 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { currentAddress, json, newTokens, requestKey, storeTokens, TOKEN_URL, unreachable } from '../testing'
 import { laterAnswer, LOANS, newLoan, REFUSED, renderAt, UNCHECKED } from './loanTesting'
 
 const REASON = 'The amount you are trying to borrow exceeds the max amount!'
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
 
 async function fillIn(amount = '100.5', months = '12') {
   fireEvent.change(await screen.findByLabelText('Amount'), { target: { value: amount } })
