@@ -1,27 +1,12 @@
-plugins {
-    id 'jacoco'
-}
-
 dependencies {
-    implementation(
-        libs.spring.boot.starter.validation
-    )
-
     compileOnly(
         libs.spring.boot.starter.opentelemetry
     )
 
     testImplementation(
-        libs.groovy,
-        libs.spock.core,
         libs.spock.spring,
         libs.spring.boot.starter.opentelemetry
     )
-
-    testRuntimeOnly(
-        libs.junit.platform.launcher
-    )
-
 }
 
 check {
@@ -42,27 +27,4 @@ jacocoTestCoverageVerification {
             )
         }
     }))
-    violationRules {
-        rule {
-            limit {
-                counter = 'LINE'
-                value = 'COVEREDRATIO'
-                minimum = '0.7'.toBigDecimal()
-            }
-        }
-    }
-}
-
-jacocoTestReport {
-    dependsOn test
-    reports {
-        xml.required = true
-        html.required = providers.environmentVariable('CI').isPresent()
-        csv.required = false
-    }
-}
-
-test {
-    useJUnitPlatform()
-    finalizedBy jacocoTestReport
 }

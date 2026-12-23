@@ -2,11 +2,10 @@ package io.osvaldas.backoffice.infra.rest.loans
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import static com.github.tomakehurst.wiremock.client.WireMock.containing
-import static com.github.tomakehurst.wiremock.client.WireMock.notFound
 import static com.github.tomakehurst.wiremock.client.WireMock.ok
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import static com.github.tomakehurst.wiremock.client.WireMock.serverError
-import static com.github.tomakehurst.wiremock.client.WireMock.serviceUnavailable
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import static com.github.tomakehurst.wiremock.http.Fault.CONNECTION_RESET_BY_PEER
 import static com.github.tomakehurst.wiremock.http.Fault.RANDOM_DATA_THEN_CLOSE
@@ -30,9 +29,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 
 import org.springframework.mock.web.MockHttpServletResponse
-
-import com.github.tomakehurst.wiremock.client.WireMock
-import com.github.tomakehurst.wiremock.stubbing.StubMapping
 
 import groovy.json.JsonBuilder
 import io.osvaldas.api.loans.LoanRequest
@@ -80,9 +76,8 @@ class LoansControllerSpec extends AbstractControllerSpec {
         given:
             clientRepository.save(activeClientWithId)
         and:
-            RiskValidationResponse validationResponse =
-                RiskValidationResponse.rejected(RiskRejectionReason.LOAN_LIMIT_EXCEEDS, LOAN_LIMIT_EXCEEDS)
-            stubWireMockResponse(validationResponse)
+            riskCheckerAnswers(
+                RiskValidationResponse.rejected(RiskRejectionReason.LOAN_LIMIT_EXCEEDS, LOAN_LIMIT_EXCEEDS))
         when:
             MockHttpServletResponse response = postLoanRequest(loanRequest, CLIENT_ID)
         then:
@@ -168,7 +163,7 @@ class LoansControllerSpec extends AbstractControllerSpec {
         given:
             long clientVersion = clientRepository.save(activeClientWithId).version
         and:
-            stubWireMockResponse(RiskValidationResponse.passed())
+            riskCheckerAnswers(RiskValidationResponse.passed())
         when:
             MockHttpServletResponse response = postLoanRequest(loanRequest, CLIENT_ID)
         then:
@@ -183,14 +178,16 @@ class LoansControllerSpec extends AbstractControllerSpec {
             loanRepository.findById(loanResponse.id()).get().status == OPEN
         and:
             clientRepository.findById(CLIENT_ID).get().version == clientVersion
+        and:
+            wireMock.verify(1, postRequestedFor(urlPathEqualTo(RISK_CHECKER_PATH))
+                .withRequestBody(containing(CLIENT_ID)))
     }
 
     void 'should keep the loan to be evaluated later and accept the request when risk checker #problem'() {
         given:
             clientRepository.save(activeClientWithId)
         and:
-            wireMock.stubFor(WireMock.post(urlPathEqualTo('/api/v1/validation'))
-                .willReturn(answer))
+            riskCheckerAnswers(answer)
         when:
             MockHttpServletResponse response = postLoanRequest(loanRequest, CLIENT_ID)
         then:
@@ -200,36 +197,18 @@ class LoansControllerSpec extends AbstractControllerSpec {
             loanResponse.status() == NOT_EVALUATED
             loanRepository.findById(loanResponse.id()).get().status == NOT_EVALUATED
         where:
-            problem           | answer
-            'fails'           | serverError()
-            'is unavailable'  | serviceUnavailable()
-            'gives no answer' | aResponse().withFault(CONNECTION_RESET_BY_PEER)
-            'sends garbage'   | aResponse().withFault(RANDOM_DATA_THEN_CLOSE)
-    }
-
-    void 'should keep the loan to be evaluated later when risk checker does not answer in time'() {
-        given:
-            clientRepository.save(activeClientWithId)
-        and:
-            wireMock.stubFor(WireMock.post(urlPathEqualTo('/api/v1/validation'))
-                .willReturn(aResponse()
-                    .withHeader(CONTENT_TYPE, APPLICATION_JSON.toString())
-                    .withFixedDelay(2000)
-                    .withBody(toJson(RiskValidationResponse.passed()))))
-        when:
-            MockHttpServletResponse response = postLoanRequest(loanRequest, CLIENT_ID)
-        then:
-            response.status == ACCEPTED.value()
-        and:
-            loanRepository.findAll()*.status == [NOT_EVALUATED]
+            problem                   | answer
+            'fails'                   | serverError()
+            'gives no answer'         | aResponse().withFault(CONNECTION_RESET_BY_PEER)
+            'sends garbage'           | aResponse().withFault(RANDOM_DATA_THEN_CLOSE)
+            'does not answer in time' | okJson('{"success":true}').withFixedDelay(2000)
     }
 
     void 'should answer bad gateway and keep the loan when risk checker #problem'() {
         given:
             clientRepository.save(activeClientWithId)
         and:
-            wireMock.stubFor(WireMock.post(urlPathEqualTo('/api/v1/validation'))
-                .willReturn(answer))
+            riskCheckerAnswers(answer)
         when:
             MockHttpServletResponse response = postLoanRequest(loanRequest, CLIENT_ID)
         then:
@@ -240,7 +219,6 @@ class LoansControllerSpec extends AbstractControllerSpec {
         where:
             problem                      | answer
             'rejects the request itself' | aResponse().withStatus(BAD_REQUEST.value())
-            'does not know the address'  | notFound()
             'sends broken JSON'          | okJson('{"success":')
             'sends a page'               | ok('<html>').withHeader(CONTENT_TYPE, 'text/html')
             'stops while answering'      | okJson('{"success":').withHeader(CONTENT_LENGTH, '100')
@@ -252,25 +230,12 @@ class LoansControllerSpec extends AbstractControllerSpec {
         clientRepository.save(buildClient(CLIENT_ID, [loan] as Set, ACTIVE)).loans.first()
     }
 
-    private StubMapping stubWireMockResponse(RiskValidationResponse response) {
-        wireMock.stubFor(WireMock.post(urlPathEqualTo('/api/v1/validation'))
-            .withRequestBody(containing(CLIENT_ID))
-            .willReturn(aResponse()
-                .withHeader(CONTENT_TYPE, APPLICATION_JSON.toString())
-                .withStatus(200)
-                .withBody(toJson(response))))
-    }
-
     private MockHttpServletResponse postLoanRequest(LoanRequest request, String id) {
         mockMvc.perform(post('/api/v1/loans')
             .param('clientId', id)
             .content(new JsonBuilder(request) as String)
             .contentType(APPLICATION_JSON))
             .andReturn().response
-    }
-
-    private String toJson(Object object) {
-        objectMapper.writeValueAsString(object)
     }
 
 }

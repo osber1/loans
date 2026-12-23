@@ -32,29 +32,29 @@ import lombok.AllArgsConstructor;
 
 @RestController
 @AllArgsConstructor
-@RequestMapping("api/v1")
+@RequestMapping("api/v1/clients")
 public class ClientController {
 
-    static final String TOTAL_COUNT_HEADER = "X-Total-Count";
+    private static final String TOTAL_COUNT_HEADER = "X-Total-Count";
 
     private final ClientService service;
 
     private final ClientMapper clientMapper;
 
-    @PostMapping("clients")
+    @PostMapping
     public ClientResponse registerClient(@Valid @RequestBody ClientRegisterRequest request) {
         Client client = clientMapper.map(request);
         return clientMapper.map(service.registerClient(client));
     }
 
-    @GetMapping("clients")
+    @GetMapping
     @Operation(description = "Returns a page of clients. The total number of clients is returned in the X-Total-Count header.")
     public ResponseEntity<Collection<ClientResponse>> getClients(@RequestParam(defaultValue = "0") @Min(0) int page,
                                                                  @RequestParam(defaultValue = "20") @Min(1) @Max(1000) int size) {
         return toPagedResponse(service.getClients(page, size));
     }
 
-    @GetMapping("clients/status")
+    @GetMapping("status")
     @Operation(description = "Returns a page of clients with the given status. The total number of matching clients is returned in the X-Total-Count header.")
     public ResponseEntity<Collection<ClientResponse>> getClientsByStatus(@RequestParam Status status,
                                                                          @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -62,23 +62,23 @@ public class ClientController {
         return toPagedResponse(service.getClientsByStatus(status, page, size));
     }
 
-    @GetMapping("clients/{id}")
+    @GetMapping("{id}")
     public ClientResponse getClient(@PathVariable String id) {
         return clientMapper.map(service.getClient(id));
     }
 
-    @PutMapping("clients")
+    @PutMapping
     public ClientResponse updateClient(@Valid @RequestBody ClientUpdateRequest request) {
         Client client = clientMapper.mapToEntity(request);
         return clientMapper.map(service.updateClient(client));
     }
 
-    @DeleteMapping("clients/{id}")
+    @DeleteMapping("{id}")
     public void deleteClient(@PathVariable String id) {
         service.deleteClient(id);
     }
 
-    @PostMapping("clients/{id}/login-email")
+    @PostMapping("{id}/login-email")
     @ResponseStatus(NO_CONTENT)
     @Operation(description = "Emails an active client a link to choose a password, and creates their login if there is none. "
         + "It also switches a login back on.")

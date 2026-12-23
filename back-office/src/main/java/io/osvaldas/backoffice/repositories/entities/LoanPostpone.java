@@ -1,7 +1,6 @@
 package io.osvaldas.backoffice.repositories.entities;
 
 import static jakarta.persistence.FetchType.LAZY;
-import static java.math.RoundingMode.HALF_UP;
 
 import java.math.BigDecimal;
 import java.time.ZonedDateTime;
@@ -45,13 +44,4 @@ public class LoanPostpone {
     @ManyToOne(fetch = LAZY)
     private Loan loan;
 
-    public void incrementAndSetInterestRate(BigDecimal interestRate, BigDecimal interestIncrementFactor) {
-        BigDecimal newInterestRate = interestRate.multiply(interestIncrementFactor).setScale(2, HALF_UP);
-        setInterestRate(newInterestRate);
-    }
-
-    public void incrementAndSetReturnDay(ZonedDateTime returnDate, int postponeDays) {
-        ZonedDateTime newReturnDay = returnDate.plusDays(postponeDays);
-        setReturnDate(newReturnDay);
-    }
 }

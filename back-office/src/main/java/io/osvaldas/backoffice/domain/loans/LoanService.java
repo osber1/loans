@@ -8,11 +8,6 @@ import static io.osvaldas.api.util.ExceptionMessages.CLIENT_NOT_ACTIVE;
 import static io.osvaldas.api.util.ExceptionMessages.LOAN_NOT_FOUND;
 import static io.osvaldas.api.util.ExceptionMessages.REQUEST_CHANGED;
 import static io.osvaldas.backoffice.infra.configuration.BeansConfig.LOAN_RESPONSE_CACHE;
-import static io.osvaldas.backoffice.repositories.specifications.LoanSpecifications.clientIdIs;
-import static io.osvaldas.backoffice.repositories.specifications.LoanSpecifications.loanCreatedAtOrAfter;
-import static io.osvaldas.backoffice.repositories.specifications.LoanSpecifications.loanCreatedBefore;
-import static io.osvaldas.backoffice.repositories.specifications.LoanSpecifications.loanIdLessThan;
-import static io.osvaldas.backoffice.repositories.specifications.LoanSpecifications.loanStatusIn;
 import static java.time.temporal.ChronoUnit.DAYS;
 import static org.springframework.transaction.annotation.Propagation.MANDATORY;
 
@@ -28,7 +23,6 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Limit;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.HttpServerErrorException;
@@ -89,7 +83,7 @@ public class LoanService {
 
     @Transactional(readOnly = true)
     public Collection<Loan> getLoans(String clientId) {
-        Client client = getClient(clientId);
+        Client client = clientService.getClient(clientId);
         return loanRepository.findAllWithPostponesByClientId(client.getId());
     }
 
@@ -106,10 +100,11 @@ public class LoanService {
     public void validate(Loan loan, String clientId) {
         try {
             RiskValidationResponse response = sendValidationRequest(loan, clientId);
-            Optional.of(response)
-                .filter(RiskValidationResponse::success)
-                .ifPresentOrElse(r -> approveAndSave(loan),
-                    () -> rejectLoanAndThrow(loan, response));
+            if (response.success()) {
+                approveAndSave(loan);
+            } else {
+                rejectLoanAndThrow(loan, response);
+            }
         } finally {
             Optional.ofNullable(cacheManager.getCache(LOAN_RESPONSE_CACHE))
                 .ifPresent(cache -> cache.evict(loan.getId()));
@@ -154,12 +149,8 @@ public class LoanService {
 
     private long getLoanTakenTodayCount(String clientId, long loanId, ZonedDateTime requestedAt) {
         ZonedDateTime startOfDay = requestedAt.truncatedTo(DAYS);
-        Specification<Loan> specification = clientIdIs(clientId)
-            .and(loanCreatedAtOrAfter(startOfDay))
-            .and(loanCreatedBefore(startOfDay.plusDays(1)))
-            .and(loanStatusIn(EnumSet.of(NOT_EVALUATED, OPEN)))
-            .and(loanIdLessThan(loanId));
-        return loanRepository.count(specification);
+        return loanRepository.countEarlierLoans(
+            clientId, loanId, startOfDay, startOfDay.plusDays(1), EnumSet.of(NOT_EVALUATED, OPEN));
     }
 
     private static AddedLoan repeatedLoan(Loan firstLoan, Loan loan) {
@@ -177,10 +168,6 @@ public class LoanService {
         Loan savedLoan = loanRepository.save(loan);
         eventPublisher.publishEvent(new LoanRequestedEvent());
         return savedLoan;
-    }
-
-    private Client getClient(String clientId) {
-        return clientService.getClient(clientId);
     }
 
     private void approveAndSave(Loan loan) {

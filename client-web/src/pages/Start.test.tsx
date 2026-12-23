@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { ISSUER, openAddress, stubFetch, unreachable } from '../testing'
 import { Start } from './Start'
 
@@ -8,10 +8,6 @@ let assign: ReturnType<typeof openAddress>
 beforeEach(() => {
   sessionStorage.clear()
   assign = openAddress('/app/')
-})
-
-afterEach(() => {
-  vi.unstubAllGlobals()
 })
 
 function logInButton() {

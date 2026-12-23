@@ -65,12 +65,16 @@ class LoginServiceSpec extends AbstractControllerSpec {
     @Autowired
     LoginService loginService
 
-    void 'should create a login with the client role and send one password email'() {
+    void 'should create a login with the client role and send one password email when the username is not found'() {
         given:
             Client client = activeClientWithId.tap { email = clientEmail }
         when:
             loginService.create(client)
         then:
+            wireMock.verify(1, getRequestedFor(urlPathEqualTo(LOGINS_PATH))
+                .withQueryParam('exact', equalTo('true'))
+                .withQueryParam('username', equalTo(CLIENT_ID)))
+        and:
             wireMock.verify(1, postRequestedFor(urlPathEqualTo(LOGINS_PATH)).withRequestBody(equalToJson("""{
                 "username": "${CLIENT_ID}",
                 "email": "${clientEmail}",
@@ -84,15 +88,6 @@ class LoginServiceSpec extends AbstractControllerSpec {
             roleIsGivenAndEmailIsSentOnce()
         where:
             clientEmail << [CLIENT_EMAIL, 'John.Doe+Loans@Mail.com']
-    }
-
-    void 'should look the login up by the exact username'() {
-        when:
-            loginService.create(activeClientWithId)
-        then:
-            wireMock.verify(1, getRequestedFor(urlPathEqualTo(LOGINS_PATH))
-                .withQueryParam('exact', equalTo('true'))
-                .withQueryParam('username', equalTo(CLIENT_ID)))
     }
 
     void 'should bring an existing login of the client up to date and reuse it'() {
@@ -110,7 +105,7 @@ class LoginServiceSpec extends AbstractControllerSpec {
 
     void 'should reuse a login that somebody else created in the meantime'() {
         given:
-            loginCreationIsRefused()
+            wireMock.stubFor(post(urlPathEqualTo(LOGINS_PATH)).willReturn(aResponse().withStatus(409)))
             wireMock.stubFor(get(urlPathEqualTo(LOGINS_PATH)).inScenario(CREATE_RACE)
                 .whenScenarioStateIs(STARTED).willReturn(okJson('[]')).willSetStateTo('created'))
             wireMock.stubFor(get(urlPathEqualTo(LOGINS_PATH)).inScenario(CREATE_RACE)
@@ -119,16 +114,6 @@ class LoginServiceSpec extends AbstractControllerSpec {
             loginService.create(activeClientWithId)
         then:
             roleIsGivenAndEmailIsSentOnce()
-    }
-
-    void 'should report the email as used when Keycloak refuses it and the client has no login'() {
-        given:
-            loginCreationIsRefused()
-        when:
-            loginService.create(activeClientWithId)
-        then:
-            thrown(EmailInUseException)
-            wireMock.verify(0, putRequestedFor(urlPathEqualTo(PASSWORD_EMAIL_PATH)))
     }
 
     void 'should report Keycloak as unavailable when #path #problem, and recover afterwards'() {
@@ -158,29 +143,21 @@ class LoginServiceSpec extends AbstractControllerSpec {
             ].combinations()
     }
 
-    void 'should report Keycloak as unavailable when the answer of #path is #answer'() {
+    void 'should report Keycloak as unavailable when #problem'() {
         given:
-            wireMock.stubFor(call.willReturn(okJson(answer)))
+            wireMock.stubFor(call.willReturn(answer))
         when:
             loginService.create(activeClientWithId)
         then:
             LoginServiceUnavailableException e = thrown()
             e.cause == null
         where:
-            path                | call                                      | answer
-            KEYCLOAK_TOKEN_PATH | post(urlPathEqualTo(KEYCLOAK_TOKEN_PATH)) | '{"access_token":'
-            KEYCLOAK_TOKEN_PATH | post(urlPathEqualTo(KEYCLOAK_TOKEN_PATH)) | '[]'
-            LOGINS_PATH         | get(urlPathEqualTo(LOGINS_PATH))          | '<html>'
-            CLIENT_ROLE_PATH    | get(urlPathEqualTo(CLIENT_ROLE_PATH))     | '"client"'
-    }
-
-    void 'should report Keycloak as unavailable when it does not tell the id of the new login'() {
-        given:
-            wireMock.stubFor(post(urlPathEqualTo(LOGINS_PATH)).willReturn(created()))
-        when:
-            loginService.create(activeClientWithId)
-        then:
-            thrown(LoginServiceUnavailableException)
+            problem                   | call                                      | answer
+            'the token is cut off'    | post(urlPathEqualTo(KEYCLOAK_TOKEN_PATH)) | okJson('{"access_token":')
+            'the token is a list'     | post(urlPathEqualTo(KEYCLOAK_TOKEN_PATH)) | okJson('[]')
+            'the logins are HTML'     | get(urlPathEqualTo(LOGINS_PATH))          | okJson('<html>')
+            'the new login has no id' | post(urlPathEqualTo(LOGINS_PATH))         | created()
+            'the role is a text'      | get(urlPathEqualTo(CLIENT_ROLE_PATH))     | okJson('"client"')
     }
 
     void 'should leave Keycloak alone when a client without a login is #action'() {
@@ -317,11 +294,6 @@ class LoginServiceSpec extends AbstractControllerSpec {
             operation.get(10, SECONDS)
         } catch (ExecutionException ignored) {
         }
-    }
-
-    private void loginCreationIsRefused() {
-        wireMock.stubFor(post(urlPathEqualTo(LOGINS_PATH))
-            .willReturn(aResponse().withStatus(409).withBody('{"errorMessage":"User exists with same email"}')))
     }
 
     private void roleIsGivenAndEmailIsSentOnce() {

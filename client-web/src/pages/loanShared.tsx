@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import { ApiError, type Loan } from '../api'
+import type { Loan } from '../api'
 import { ErrorMessages } from '../ErrorMessages'
+import { ApiError } from '../http'
 import { newRequestKey } from '../requestKey'
 import { Loading } from '../Session'
 

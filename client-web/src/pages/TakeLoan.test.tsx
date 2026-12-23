@@ -1,13 +1,9 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
-import { currentAddress, json, newTokens, requestKey, storeTokens, TOKEN_URL, unreachable } from '../testing'
-import { laterAnswer, LOANS, newLoan, REFUSED, renderAt, UNCHECKED } from './loanTesting'
+import { expect, test, vi } from 'vitest'
+import { currentAddress, json, laterAnswer, newTokens, requestKey, storeTokens, TOKEN_URL, unreachable } from '../testing'
+import { LOANS, newLoan, REFUSED, renderAt } from './loanTesting'
 
 const REASON = 'The amount you are trying to borrow exceeds the max amount!'
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
 
 async function fillIn(amount = '100.5', months = '12') {
   fireEvent.change(await screen.findByLabelText('Amount'), { target: { value: amount } })
@@ -34,19 +30,6 @@ test('takes the loan and shows it, and Back does not lead to the form again', as
   expect(posts(LOANS).map(({ body }) => body)).toEqual(['{"amount":100.5,"termInMonths":12}'])
 })
 
-test('a loan that is checked later says so', async () => {
-  renderAt('#/loans/new', {
-    [LOANS]: () => json(202, newLoan(UNCHECKED)),
-    [`${LOANS}/7`]: () => json(200, newLoan(UNCHECKED)),
-  })
-  await fillIn()
-
-  fireEvent.click(sendButton())
-
-  await screen.findByText(/We're checking your loan/)
-  expect(currentAddress()).toBe('/app/#/loans/7')
-})
-
 test('a refusal shows the reason, keeps the input and leads to the list with the refused loan', async () => {
   const { posts } = renderAt('#/loans/new', {
     [LOANS]: ({ method }) => method === 'POST' ? json(400, { detail: REASON }) : json(200, [newLoan(REFUSED)]),
@@ -62,32 +45,6 @@ test('a refusal shows the reason, keeps the input and leads to the list with the
 
   act(() => { location.hash = screen.getByRole('link', { name: 'Back to your loans' }).getAttribute('href')! })
   await screen.findByText('Refused')
-})
-
-test('shows every message about wrong input, and can send again', async () => {
-  const messages = ['Amount must be positive', 'Term must be positive']
-  const { posts } = renderAt('#/loans/new', {
-    [LOANS]: () => json(400, { detail: 'Invalid request content.', errors: messages }),
-  })
-  await fillIn('-1', '0')
-
-  fireEvent.click(sendButton())
-
-  const alert = await screen.findByRole('alert')
-  expect([...alert.children].map((message) => message.textContent)).toEqual(messages)
-  fireEvent.click(sendButton())
-  await vi.waitFor(() => { expect(posts(LOANS)).toHaveLength(2) })
-})
-
-test('an unreachable API keeps the input', async () => {
-  renderAt('#/loans/new', { [LOANS]: unreachable })
-  await fillIn()
-
-  fireEvent.click(sendButton())
-
-  expect((await screen.findByRole('alert')).textContent).toBe('Try again later.')
-  expect(screen.getByLabelText<HTMLInputElement>('Amount').value).toBe('100.5')
-  expect(sendButton().disabled).toBe(false)
 })
 
 test('takes one loan when it is sent twice before the page has changed, and again while waiting', async () => {

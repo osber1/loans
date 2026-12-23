@@ -7,7 +7,6 @@ import static io.osvaldas.api.util.ExceptionMessages.ACTIVATION_LINK_INVALID;
 import static io.osvaldas.api.util.ExceptionMessages.CLIENT_ALREADY_EXIST;
 import static io.osvaldas.api.util.ExceptionMessages.CLIENT_NOT_ACTIVE;
 import static io.osvaldas.api.util.ExceptionMessages.CLIENT_NOT_FOUND;
-import static io.osvaldas.backoffice.repositories.specifications.ClientSpecifications.clientStatusIs;
 import static org.springframework.transaction.annotation.Propagation.MANDATORY;
 
 import java.time.Clock;
@@ -77,7 +76,7 @@ public class ClientService {
 
     @Transactional(readOnly = true)
     public Page<Client> getClientsByStatus(Status status, int page, int size) {
-        return clientRepository.findAll(clientStatusIs(status), pageRequest(page, size));
+        return clientRepository.findByStatus(status, pageRequest(page, size));
     }
 
     @Transactional(readOnly = true)

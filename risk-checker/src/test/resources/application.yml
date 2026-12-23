@@ -3,9 +3,3 @@ application:
   maxAmount: 100
   forbiddenHourFrom: 0
   forbiddenHourTo: 6
-
-spring:
-  web:
-    error:
-      include-message: always
-      include-binding-errors: always

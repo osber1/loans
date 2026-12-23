@@ -12,13 +12,9 @@ class ClientRepositorySpec extends AbstractDatabaseSpec {
     @Autowired
     ClientRepository repository
 
-    void setup() {
-        client.loans.add(loan)
-        repository.save(client)
-    }
-
     void 'should reject client with already registered personal code'() {
         given:
+            repository.save(client)
             Client duplicate = new Client().tap {
                 id = INVALID_CLIENT_ID
                 firstName = 'Other'

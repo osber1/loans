@@ -1,11 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
-import { json } from '../testing'
-import { laterAnswer, LOANS, newLoan, REFUSED, renderAt, UNCHECKED } from './loanTesting'
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
+import { expect, test } from 'vitest'
+import { json, laterAnswer } from '../testing'
+import { LOANS, newLoan, REFUSED, renderAt, UNCHECKED } from './loanTesting'
 
 async function rows() {
   return within(await screen.findByRole('list')).getAllByRole('link')

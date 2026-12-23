@@ -191,6 +191,7 @@ class ClientActivationControllerSpec extends AbstractControllerSpec {
             response.contentAsString == EMAIL_IN_USE_PAGE
         and:
             clientRepository.findById(CLIENT_ID).get().status == REGISTERED
+            wireMock.verify(0, putRequestedFor(urlPathEqualTo(PASSWORD_EMAIL_PATH)))
     }
 
     void 'should activate nothing when Keycloak refuses the name, and activate once it is corrected'() {

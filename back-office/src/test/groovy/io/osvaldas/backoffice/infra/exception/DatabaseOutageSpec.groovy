@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import java.time.Duration
 
+import org.spockframework.spring.SpringBean
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
@@ -14,6 +15,7 @@ import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.MockMvc
 
+import net.ttddyy.observation.boot.autoconfigure.DataSourceNameResolver
 import tools.jackson.databind.ObjectMapper
 
 import io.osvaldas.backoffice.AbstractSpec
@@ -31,6 +33,10 @@ import io.osvaldas.backoffice.AdminRequestsConfig
     'spring.jpa.properties.hibernate.boot.allow_jdbc_metadata_access=false',
 ])
 class DatabaseOutageSpec extends AbstractSpec {
+
+    /** The default one waits for a connection, which slows the start down. */
+    @SpringBean
+    DataSourceNameResolver nameResolver = Stub()
 
     @Autowired
     MockMvc mockMvc

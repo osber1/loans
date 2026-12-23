@@ -3,18 +3,18 @@ package io.osvaldas.backoffice.domain.loans
 import static io.osvaldas.api.loans.Status.NOT_EVALUATED
 import static io.osvaldas.api.loans.Status.OPEN
 import static io.osvaldas.api.loans.Status.REJECTED
-import static java.util.Optional.of
+import static java.time.temporal.ChronoUnit.DAYS
 import static org.springframework.http.HttpStatus.BAD_REQUEST
 import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE
 
 import java.time.Clock
 import java.time.Duration
+import java.time.ZonedDateTime
 
 import org.springframework.cache.Cache
 import org.springframework.cache.CacheManager
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.Limit
-import org.springframework.data.jpa.domain.Specification
 import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.HttpServerErrorException
 import org.springframework.web.client.ResourceAccessException
@@ -89,10 +89,13 @@ class LoanServiceSpec extends AbstractSpec {
     }
 
     void 'should use the current time when the loan has no creation time yet'() {
+        given:
+            ZonedDateTime today = DATE.truncatedTo(DAYS)
         when:
             loanService.validate(loan, CLIENT_ID)
         then:
-            1 * loanRepository.count(_ as Specification) >> 3L
+            1 * loanRepository.countEarlierLoans(
+                CLIENT_ID, LOAN_ID, today, today.plusDays(1), EnumSet.of(NOT_EVALUATED, OPEN)) >> 3L
             1 * riskCheckerClient.validate(new RiskValidationRequest(LOAN_ID, CLIENT_ID, loan.amount, 3L, DATE))
                 >> RiskValidationResponse.passed()
     }

@@ -16,18 +16,18 @@ import lombok.AllArgsConstructor;
 
 @RestController
 @AllArgsConstructor
-@RequestMapping("api/v1")
+@RequestMapping(path = "api/v1/clients/{id}/activation", produces = TEXT_HTML_VALUE)
 public class ClientActivationController {
 
     private final ClientService service;
 
-    @GetMapping(value = "clients/{id}/activation", produces = TEXT_HTML_VALUE)
+    @GetMapping
     public String confirmActivation(@PathVariable String id, @RequestParam String token) {
         service.checkActivationLink(id, token);
         return CONFIRMATION_PAGE;
     }
 
-    @PostMapping(value = "clients/{id}/activation", produces = TEXT_HTML_VALUE)
+    @PostMapping
     public String activateClient(@PathVariable String id, @RequestParam String token) {
         service.activateClient(id, token);
         return ACTIVATED_PAGE;

@@ -96,7 +96,7 @@ public class LoginService {
         } catch (HttpClientErrorException.Conflict _) {
             throw new EmailInUseException();
         } catch (RestClientException e) {
-            log.error("Keycloak call failed with status {} ({})", status(e), rootType(e));
+            log.error("Keycloak call failed with status {} ({})", status(e), e.getMostSpecificCause().getClass().getSimpleName());
             throw new LoginServiceUnavailableException();
         } finally {
             permits.release();
@@ -107,10 +107,6 @@ public class LoginService {
         return e instanceof RestClientResponseException answer
             ? String.valueOf(answer.getStatusCode().value())
             : "unknown";
-    }
-
-    private static String rootType(Throwable e) {
-        return e.getCause() == null ? e.getClass().getSimpleName() : rootType(e.getCause());
     }
 
 }

@@ -1,7 +1,5 @@
 package io.osvaldas.backoffice.infra.configuration
 
-import static com.github.tomakehurst.wiremock.client.WireMock.okJson
-import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import static io.osvaldas.api.clients.Status.ACTIVE
 import static io.osvaldas.api.loans.Status.NOT_EVALUATED
 import static io.osvaldas.api.loans.Status.OPEN
@@ -18,8 +16,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.cache.Cache
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.mock.web.MockHttpServletResponse
-
-import com.github.tomakehurst.wiremock.client.WireMock
 
 import io.osvaldas.api.exceptions.ValidationRuleException
 import io.osvaldas.api.loans.LoanResponse
@@ -43,8 +39,6 @@ class LoanResponseCacheSpec extends AbstractControllerSpec {
 
     static final RiskValidationResponse VALIDATION_FAILED =
         RiskValidationResponse.rejected(RiskRejectionReason.AMOUNT_EXCEEDS, AMOUNT_EXCEEDS)
-
-    static final String UNCONFIGURED_CACHE_NAME = 'UnconfiguredCache'
 
     static final long CACHED_LOAN_ID = 42
 
@@ -77,9 +71,9 @@ class LoanResponseCacheSpec extends AbstractControllerSpec {
         when:
             cache.put(CACHED_LOAN_ID, loanResponse)
         then:
-            redisTemplate.hasKey("${CACHE_NAME}::${CACHED_LOAN_ID}".toString())
-            redisTemplate.getExpire("${CACHE_NAME}::${CACHED_LOAN_ID}".toString()) in (3500L..3600L)
-            !redisTemplate.opsForValue().get("${CACHE_NAME}::${CACHED_LOAN_ID}".toString()).contains('@class')
+            redisTemplate.hasKey(redisKey(CACHED_LOAN_ID))
+            redisTemplate.getExpire(redisKey(CACHED_LOAN_ID)) in (3500L..3600L)
+            !redisTemplate.opsForValue().get(redisKey(CACHED_LOAN_ID)).contains('@class')
         and:
             LoanResponse cached = cache.get(CACHED_LOAN_ID, LoanResponse)
             cached == loanResponse
@@ -92,7 +86,7 @@ class LoanResponseCacheSpec extends AbstractControllerSpec {
 
     void 'should not create caches that are not configured'() {
         expect:
-            cacheManager.getCache(UNCONFIGURED_CACHE_NAME) == null
+            cacheManager.getCache('UnconfiguredCache') == null
     }
 
     void 'should serve loan from redis cache on repeated request'() {
@@ -104,7 +98,7 @@ class LoanResponseCacheSpec extends AbstractControllerSpec {
             LoanResponse firstResponse = requestLoan(savedLoan.id)
             loanRepository.deleteAll()
         then:
-            redisTemplate.hasKey("${CACHE_NAME}::${savedLoan.id}".toString())
+            redisTemplate.hasKey(redisKey(savedLoan.id))
             requestLoan(savedLoan.id) == firstResponse
         and:
             firstResponse.loanPostpones()*.interestRate() as Set == [15.00, 22.50] as Set
@@ -132,7 +126,7 @@ class LoanResponseCacheSpec extends AbstractControllerSpec {
     void 'should show #status loan after the cached loan is evaluated'() {
         given:
             Loan savedLoan = saveClientLoan(NOT_EVALUATED)
-            stubRiskValidation(validation)
+            riskCheckerAnswers(validation)
         when:
             LoanResponse cachedLoan = requestLoan(savedLoan.id)
             evaluate(savedLoan)
@@ -152,7 +146,7 @@ class LoanResponseCacheSpec extends AbstractControllerSpec {
                     .tap { personalCode = OTHER_CLIENT_PERSONAL_CODE })
                 .loans.first()
             clientRepository.save(activeClientWithId)
-            stubRiskValidation(VALIDATION_PASSED)
+            riskCheckerAnswers(VALIDATION_PASSED)
         and:
             LoanResponse cachedLoan = requestLoan(otherClientLoan.id)
             loanRepository.save(otherClientLoan.tap { amount = 200.00 })
@@ -171,14 +165,13 @@ class LoanResponseCacheSpec extends AbstractControllerSpec {
             }
     }
 
+    private static String redisKey(long loanId) {
+        "${CACHE_NAME}::${loanId}"
+    }
+
     private Loan saveClientLoan(Status loanStatus) {
         clientRepository.save(buildClient(CLIENT_ID, [buildLoanWithoutId(100.00, loanStatus)] as Set, ACTIVE))
             .loans.first()
-    }
-
-    private void stubRiskValidation(RiskValidationResponse response) {
-        wireMock.stubFor(WireMock.post(urlPathEqualTo('/api/v1/validation'))
-            .willReturn(okJson(objectMapper.writeValueAsString(response))))
     }
 
     private void evaluate(Loan loan) {

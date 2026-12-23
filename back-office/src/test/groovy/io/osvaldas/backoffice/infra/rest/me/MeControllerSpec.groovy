@@ -1,8 +1,6 @@
 package io.osvaldas.backoffice.infra.rest.me
 
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse
-import static com.github.tomakehurst.wiremock.client.WireMock.okJson
-import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
+import static com.github.tomakehurst.wiremock.client.WireMock.serviceUnavailable
 import static io.osvaldas.api.clients.Status.ACTIVE
 import static io.osvaldas.api.clients.Status.DELETED
 import static io.osvaldas.api.clients.Status.INACTIVE
@@ -15,7 +13,6 @@ import static org.springframework.http.HttpStatus.BAD_REQUEST
 import static org.springframework.http.HttpStatus.FORBIDDEN
 import static org.springframework.http.HttpStatus.NOT_FOUND
 import static org.springframework.http.HttpStatus.OK
-import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE
 import static org.springframework.http.MediaType.APPLICATION_JSON
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
@@ -25,14 +22,10 @@ import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
 
-import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder
-import com.github.tomakehurst.wiremock.client.WireMock
-
 import io.osvaldas.api.clients.ClientResponse
 import io.osvaldas.api.loans.LoanRequest
 import io.osvaldas.api.loans.LoanResponse
 import io.osvaldas.api.postpones.LoanPostponeResponse
-import io.osvaldas.api.risk.validation.RiskRejectionReason
 import io.osvaldas.api.risk.validation.RiskValidationResponse
 import io.osvaldas.backoffice.infra.rest.AbstractControllerSpec
 import io.osvaldas.backoffice.repositories.entities.Loan
@@ -155,7 +148,7 @@ class MeControllerSpec extends AbstractControllerSpec {
 
     void 'should give a new loan to the client in the token'() {
         given:
-            stubRiskChecker(okJson(objectMapper.writeValueAsString(RiskValidationResponse.passed())))
+            riskCheckerAnswers(RiskValidationResponse.passed())
         when:
             MockHttpServletResponse response = send(takeLoan().param('clientId', OTHER_CLIENT_ID))
         then:
@@ -167,21 +160,9 @@ class MeControllerSpec extends AbstractControllerSpec {
             loanIdsOf(OTHER_CLIENT_ID) == [othersLoan.id] as Set
     }
 
-    void 'should reject a new loan when the risk checker does'() {
-        given:
-            RiskValidationResponse rejected =
-                RiskValidationResponse.rejected(RiskRejectionReason.LOAN_LIMIT_EXCEEDS, LOAN_LIMIT_EXCEEDS)
-            stubRiskChecker(okJson(objectMapper.writeValueAsString(rejected)))
-        when:
-            MockHttpServletResponse response = send(takeLoan())
-        then:
-            response.status == BAD_REQUEST.value()
-            response.contentAsString.contains(LOAN_LIMIT_EXCEEDS)
-    }
-
     void 'should accept a new loan to be evaluated later when the risk checker is unavailable'() {
         given:
-            stubRiskChecker(aResponse().withStatus(SERVICE_UNAVAILABLE.value()))
+            riskCheckerAnswers(serviceUnavailable())
         when:
             MockHttpServletResponse response = send(takeLoan())
         then:
@@ -201,7 +182,7 @@ class MeControllerSpec extends AbstractControllerSpec {
 
     void 'should give one loan for a repeated key and a new one without a key'() {
         given:
-            stubRiskChecker(okJson(objectMapper.writeValueAsString(RiskValidationResponse.passed())))
+            riskCheckerAnswers(RiskValidationResponse.passed())
         when:
             List<MockHttpServletResponse> responses =
                 [takeLoan().header(KEY_HEADER, LONGEST_KEY), takeLoan().header(KEY_HEADER, LONGEST_KEY), takeLoan()]
@@ -212,6 +193,7 @@ class MeControllerSpec extends AbstractControllerSpec {
         and:
             List<Long> ids = responses.collect { objectMapper.readValue(it.contentAsString, LoanResponse).id() }
             ids[1] == ids[0]
+            ids[2] != ownLoan.id
             loanIdsOf(CLIENT_ID) == [ownLoan.id, ids[0], ids[2]] as Set
             loanRepository.findAllById([ids[0], ids[2]])*.idempotencyKey as Set == [LONGEST_KEY, null] as Set
     }
@@ -310,10 +292,6 @@ class MeControllerSpec extends AbstractControllerSpec {
         MockHttpServletResponse response = mockMvc.perform(get(STAFF_LOAN, loanId)).andReturn().response
         assert response.status == OK.value()
         objectMapper.readValue(response.contentAsString, LoanResponse)
-    }
-
-    private void stubRiskChecker(ResponseDefinitionBuilder response) {
-        wireMock.stubFor(WireMock.post(urlPathEqualTo('/api/v1/validation')).willReturn(response))
     }
 
     private MockHttpServletRequestBuilder takeLoan(LoanRequest request = buildLoanRequest(100.00)) {

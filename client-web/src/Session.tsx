@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { ApiError, me, type Client } from './api'
+import { me, type Client } from './api'
 import { accessToken, finishLogin, login, logout } from './auth'
 import { ErrorMessages } from './ErrorMessages'
+import { ApiError } from './http'
 
 type State =
   | { name: 'loading' | 'staff' }

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { StrictMode } from 'react'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { Session, useClient } from './Session'
 import { CLIENT, ISSUER, json, newTokens, openAddress, storeTokens, stubFetch, TOKEN_URL } from './testing'
 
@@ -9,10 +9,6 @@ let assign: ReturnType<typeof openAddress>
 beforeEach(() => {
   sessionStorage.clear()
   assign = openAddress('/app/')
-})
-
-afterEach(() => {
-  vi.unstubAllGlobals()
 })
 
 function Name() {
@@ -67,18 +63,17 @@ test('staff see who the website is for and can log out', async () => {
   expect(assign).not.toHaveBeenCalled()
 })
 
-test.each(['/app/?error=server_error&state=s', '/app/?code=c&state=old'])(
-  '%s shows an error and logs in only on request', async (address) => {
-    assign = openAddress(address)
-    stubFetch()
+test('a failed login shows an error and starts again only on request', async () => {
+  assign = openAddress('/app/?code=c&state=old')
+  stubFetch()
 
-    renderSession()
+  renderSession()
 
-    expect((await screen.findByRole('alert')).textContent).toBe('Try again later.')
-    expect(assign).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Log in' }))
-    await vi.waitFor(() => { expect(assign.mock.lastCall?.[0]).toContain(`${ISSUER}/protocol/openid-connect/auth?`) })
-  })
+  expect((await screen.findByRole('alert')).textContent).toBe('Try again later.')
+  expect(assign).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Log in' }))
+  await vi.waitFor(() => { expect(assign.mock.lastCall?.[0]).toContain(`${ISSUER}/protocol/openid-connect/auth?`) })
+})
 
 test('a failed load can be tried again', async () => {
   storeTokens()

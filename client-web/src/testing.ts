@@ -19,6 +19,13 @@ export function unreachable(): Promise<Response> {
   return Promise.reject(new TypeError('Failed to fetch'))
 }
 
+/** An answer that waits until the test gives it. */
+export function laterAnswer() {
+  let give!: (response: Response) => void
+  const response = new Promise<Response>((resolve) => { give = resolve })
+  return { answer: () => response, give }
+}
+
 /** Answers by address. Keycloak can be found and reached unless the given answers say otherwise. */
 export function stubFetch(answers: Record<string, Answer> = {}) {
   const all: Record<string, Answer> = {

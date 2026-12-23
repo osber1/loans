@@ -2,7 +2,6 @@ package io.osvaldas.backoffice.infra.security
 
 import static com.github.tomakehurst.wiremock.client.WireMock.get as stubGet
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson
-import static com.github.tomakehurst.wiremock.client.WireMock.post as stubPost
 import static io.osvaldas.api.clients.Status.ACTIVE
 import static jakarta.servlet.DispatcherType.ERROR
 import static org.springframework.http.HttpHeaders.ACCEPT
@@ -148,8 +147,7 @@ class SecuritySpec extends AbstractControllerSpec {
         given:
             Client client = clientRepository.save(buildClient(CLIENT_ID, [buildLoanWithoutId(100.0)] as Set, ACTIVE))
             String uri = path.replace('{loanId}', "${client.loans.first().id}")
-            wireMock.stubFor(stubPost('/api/v1/validation')
-                .willReturn(okJson(objectMapper.writeValueAsString(RiskValidationResponse.passed()))))
+            riskCheckerAnswers(RiskValidationResponse.passed())
         expect:
             isProblem(callWithoutToken(method, uri), UNAUTHORIZED)
             isProblem(callWith(token(ADMIN), method, uri), FORBIDDEN)

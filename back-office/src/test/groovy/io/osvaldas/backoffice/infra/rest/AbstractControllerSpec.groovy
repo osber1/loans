@@ -16,6 +16,8 @@ import static java.time.Instant.parse
 import static java.time.ZoneId.of
 import static org.springframework.http.HttpHeaders.AUTHORIZATION
 import static org.springframework.http.HttpHeaders.LOCATION
+import static org.springframework.http.MediaType.APPLICATION_JSON
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post as sendPost
 
 import java.time.Clock
 
@@ -30,42 +32,42 @@ import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.cache.CacheManager
-import org.springframework.cache.annotation.EnableCaching
-import org.springframework.cache.concurrent.ConcurrentMapCacheManager
 import org.springframework.context.annotation.Bean
+import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.ContextConfiguration
 import org.springframework.test.web.servlet.MockMvc
 import org.testcontainers.containers.GenericContainer
 import org.testcontainers.rabbitmq.RabbitMQContainer
-import org.testcontainers.spock.Testcontainers
 import org.wiremock.spring.ConfigureWireMock
 import org.wiremock.spring.EnableWireMock
 import org.wiremock.spring.InjectWireMock
 
 import com.github.tomakehurst.wiremock.WireMockServer
+import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder
 
 import tools.jackson.databind.ObjectMapper
 
 import io.osvaldas.api.clients.ClientRegisterRequest
 import io.osvaldas.api.loans.LoanRequest
+import io.osvaldas.api.risk.validation.RiskValidationResponse
 import io.osvaldas.backoffice.AbstractSpec
 import io.osvaldas.backoffice.AdminRequestsConfig
 import io.osvaldas.backoffice.SharedPostgres
 import io.osvaldas.backoffice.repositories.ClientRepository
 import io.osvaldas.backoffice.repositories.LoanRepository
 import io.osvaldas.backoffice.repositories.NotificationOutboxRepository
-import spock.lang.Shared
 import spock.util.concurrent.PollingConditions
 
-@Testcontainers
 @ActiveProfiles('test')
 @AutoConfigureMockMvc
 @EnableWireMock([@ConfigureWireMock(baseUrlProperties = ['risk.checker.url', 'keycloak.url'])])
 @ContextConfiguration(classes = [TestClockConfig, TestRabbitTopologyConfig, AdminRequestsConfig])
 @SpringBootTest(properties = 'spring.main.allow-bean-definition-overriding=true')
 abstract class AbstractControllerSpec extends AbstractSpec {
+
+    static final String RISK_CHECKER_PATH = '/api/v1/validation'
 
     static final String KEYCLOAK_TOKEN_PATH = '/realms/loans/protocol/openid-connect/token'
 
@@ -85,15 +87,12 @@ abstract class AbstractControllerSpec extends AbstractSpec {
 
     static final String CLIENT_ROLE = '{"id":"role-id","name":"client"}'
 
-    @Shared
     @ServiceConnection
     static RabbitMQContainer rabbitMQContainer = new RabbitMQContainer('rabbitmq:4.4.2-management-alpine')
 
-    @Shared
     @ServiceConnection
     static GenericContainer redis = new GenericContainer<>('redis:8.12.2-alpine').withExposedPorts(6379)
 
-    @Shared
     @ServiceConnection
     static GenericContainer postgres = SharedPostgres.INSTANCE
 
@@ -136,9 +135,7 @@ abstract class AbstractControllerSpec extends AbstractSpec {
         notificationOutboxRepository.deleteAll()
         loanRepository.deleteAll()
         clientRepository.deleteAll()
-        cacheManager.cacheNames
-            .stream()
-            .each { cacheName -> cacheManager.getCache(cacheName).invalidate() }
+        cacheManager.cacheNames.each { cacheManager.getCache(it).invalidate() }
     }
 
     void waitForNotificationRelay() {
@@ -170,12 +167,23 @@ abstract class AbstractControllerSpec extends AbstractSpec {
             .willReturn(okJson(logins)))
     }
 
-    ClientRegisterRequest buildClientRequest(String clientName,
-                                             String clientSurname,
-                                             String clientCode,
-                                             String clientEmail,
-                                             String clientPhoneNumber) {
-        new ClientRegisterRequest(clientName, clientSurname, clientEmail, clientPhoneNumber, clientCode)
+    void riskCheckerAnswers(RiskValidationResponse response) {
+        riskCheckerAnswers(okJson(objectMapper.writeValueAsString(response)))
+    }
+
+    void riskCheckerAnswers(ResponseDefinitionBuilder response) {
+        wireMock.stubFor(post(urlPathEqualTo(RISK_CHECKER_PATH)).willReturn(response))
+    }
+
+    MockHttpServletResponse registerClient() {
+        mockMvc.perform(sendPost('/api/v1/clients')
+            .content(objectMapper.writeValueAsString(buildClientRequest()))
+            .contentType(APPLICATION_JSON))
+            .andReturn().response
+    }
+
+    ClientRegisterRequest buildClientRequest() {
+        new ClientRegisterRequest(NAME, SURNAME, CLIENT_EMAIL, CLIENT_PHONE_NUMBER, CLIENT_PERSONAL_CODE)
     }
 
     LoanRequest buildLoanRequest(BigDecimal loanAmount) {
@@ -214,17 +222,6 @@ abstract class AbstractControllerSpec extends AbstractSpec {
         @Bean
         Binding notificationBinding(DirectExchange internalExchange, Queue notificationQueue) {
             BindingBuilder.bind(notificationQueue).to(internalExchange).with(ROUTING_KEY)
-        }
-
-    }
-
-    @EnableCaching
-    @TestConfiguration
-    static class TestCacheConfig {
-
-        @Bean
-        CacheManager cacheManager() {
-            new ConcurrentMapCacheManager('LoanResponse')
         }
 
     }

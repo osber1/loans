@@ -4,6 +4,7 @@ import static io.osvaldas.api.loans.Status.NOT_EVALUATED;
 import static jakarta.persistence.CascadeType.ALL;
 import static jakarta.persistence.EnumType.STRING;
 import static jakarta.persistence.FetchType.LAZY;
+import static java.math.RoundingMode.HALF_UP;
 import static java.util.Comparator.comparing;
 
 import java.math.BigDecimal;
@@ -79,16 +80,6 @@ public class Loan {
     @ManyToOne(fetch = LAZY)
     private Client client;
 
-    public void addLoanPostpone(LoanPostpone loanPostpone) {
-        loanPostpones.add(loanPostpone);
-    }
-
-    public LoanPostpone getLastLoanPostpone() {
-        return getLoanPostpones().stream()
-            .max(comparing(LoanPostpone::getReturnDate))
-            .orElse(null);
-    }
-
     public Optional<LoanPostpone> findLoanPostpone(String key) {
         return getLoanPostpones().stream()
             .filter(postpone -> key.equals(postpone.getIdempotencyKey()))
@@ -100,18 +91,14 @@ public class Loan {
         setReturnDate(currentDateTime.plusMonths(getTermInMonths()));
     }
 
-    public void postponeLoan(int postponeDays, BigDecimal factor) {
-        getLoanPostpones().stream()
-            .max(comparing(LoanPostpone::getReturnDate))
-            .ifPresentOrElse(postpone -> setNewInterestAndReturnDay(postpone.getInterestRate(), postpone.getReturnDate(), postponeDays, factor),
-                () -> setNewInterestAndReturnDay(getInterestRate(), getReturnDate(), postponeDays, factor));
+    public LoanPostpone postponeLoan(int postponeDays, BigDecimal factor) {
+        Optional<LoanPostpone> last = getLoanPostpones().stream().max(comparing(LoanPostpone::getReturnDate));
+        LoanPostpone postpone = new LoanPostpone();
+        postpone.setLoan(this);
+        postpone.setInterestRate(last.map(LoanPostpone::getInterestRate).orElse(interestRate).multiply(factor).setScale(2, HALF_UP));
+        postpone.setReturnDate(last.map(LoanPostpone::getReturnDate).orElse(returnDate).plusDays(postponeDays));
+        loanPostpones.add(postpone);
+        return postpone;
     }
 
-    private void setNewInterestAndReturnDay(BigDecimal interestRate, ZonedDateTime returnDate, int postponeDays, BigDecimal factor) {
-        LoanPostpone loanPostpone = new LoanPostpone();
-        loanPostpone.incrementAndSetInterestRate(interestRate, factor);
-        loanPostpone.incrementAndSetReturnDay(returnDate, postponeDays);
-        addLoanPostpone(loanPostpone);
-        loanPostpone.setLoan(this);
-    }
 }

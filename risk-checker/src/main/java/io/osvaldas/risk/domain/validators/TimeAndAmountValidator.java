@@ -32,18 +32,18 @@ public class TimeAndAmountValidator implements ValidationRule {
 
     @Override
     public Optional<Rejection> check(RiskValidationRequest request) {
-        return checkTimeAndAmount(request).or(() -> checkIfAmountIsNotToHigh(request.amount()));
+        return checkForbiddenTime(request).or(() -> checkMaxAmount(request.amount()));
     }
 
     private int requestHour(RiskValidationRequest request) {
-        ZonedDateTime now = ZonedDateTime.now(clock);
         return Optional.ofNullable(request.requestedAt())
-            .map(requestedAt -> requestedAt.withZoneSameInstant(now.getZone()))
-            .orElse(now)
+            .map(ZonedDateTime::toInstant)
+            .orElseGet(clock::instant)
+            .atZone(clock.getZone())
             .getHour();
     }
 
-    private Optional<Rejection> checkTimeAndAmount(RiskValidationRequest request) {
+    private Optional<Rejection> checkForbiddenTime(RiskValidationRequest request) {
         int from = config.getForbiddenHourFrom();
         int to = config.getForbiddenHourTo();
         if (isWithinWindow(requestHour(request), from, to) && request.amount().compareTo(config.getMaxAmount()) == 0) {
@@ -52,14 +52,14 @@ public class TimeAndAmountValidator implements ValidationRule {
         return Optional.empty();
     }
 
-    private Optional<Rejection> checkIfAmountIsNotToHigh(BigDecimal clientAmount) {
-        if (clientAmount.compareTo(config.getMaxAmount()) > 0) {
+    private Optional<Rejection> checkMaxAmount(BigDecimal amount) {
+        if (amount.compareTo(config.getMaxAmount()) > 0) {
             return Optional.of(new Rejection(AMOUNT_EXCEEDS, ExceptionMessages.AMOUNT_EXCEEDS));
         }
         return Optional.empty();
     }
 
-    static boolean isWithinWindow(int hour, int from, int to) {
+    private static boolean isWithinWindow(int hour, int from, int to) {
         if (from <= to) {
             return from <= hour && hour < to;
         }

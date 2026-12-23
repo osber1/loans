@@ -1,7 +1,6 @@
 package io.osvaldas.backoffice.infra.tracing
 
 import static com.github.tomakehurst.wiremock.client.WireMock.matching
-import static com.github.tomakehurst.wiremock.client.WireMock.okJson
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import static io.osvaldas.backoffice.infra.rest.AbstractControllerSpec.TestRabbitTopologyConfig.QUEUE
@@ -15,8 +14,6 @@ import org.springframework.amqp.rabbit.core.RabbitTemplate
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
-
-import com.github.tomakehurst.wiremock.client.WireMock
 
 import io.osvaldas.api.risk.validation.RiskValidationResponse
 import io.osvaldas.backoffice.infra.rest.AbstractControllerSpec
@@ -36,15 +33,14 @@ class TracePropagationSpec extends AbstractControllerSpec {
     void 'should continue the incoming trace on the call to risk checker when its sampled flag is #flags'() {
         given:
             clientRepository.save(activeClientWithId)
-            wireMock.stubFor(WireMock.post(urlPathEqualTo('/api/v1/validation'))
-                .willReturn(okJson(objectMapper.writeValueAsString(RiskValidationResponse.passed()))))
+            riskCheckerAnswers(RiskValidationResponse.passed())
         when:
             MockHttpServletResponse response = perform(
                 post('/api/v1/loans').param('clientId', CLIENT_ID), buildLoanRequest(100.0), flags)
         then:
             response.status == OK.value()
         and:
-            wireMock.verify(1, postRequestedFor(urlPathEqualTo('/api/v1/validation'))
+            wireMock.verify(1, postRequestedFor(urlPathEqualTo(RISK_CHECKER_PATH))
                 .withHeader('traceparent', matching(continuedTrace(flags))))
         where:
             flags << ['01', '00']
@@ -53,8 +49,7 @@ class TracePropagationSpec extends AbstractControllerSpec {
     void 'should start a sampled trace when the request has none'() {
         given:
             clientRepository.save(activeClientWithId)
-            wireMock.stubFor(WireMock.post(urlPathEqualTo('/api/v1/validation'))
-                .willReturn(okJson(objectMapper.writeValueAsString(RiskValidationResponse.passed()))))
+            riskCheckerAnswers(RiskValidationResponse.passed())
         when:
             MockHttpServletResponse response = mockMvc.perform(post('/api/v1/loans')
                 .param('clientId', CLIENT_ID)
@@ -64,7 +59,7 @@ class TracePropagationSpec extends AbstractControllerSpec {
         then:
             response.status == OK.value()
         and: 'the sampled bit is set, next to which the SDK may set the one for a random trace id'
-            wireMock.verify(1, postRequestedFor(urlPathEqualTo('/api/v1/validation'))
+            wireMock.verify(1, postRequestedFor(urlPathEqualTo(RISK_CHECKER_PATH))
                 .withHeader('traceparent', matching('00-[0-9a-f]{32}-[0-9a-f]{16}-0[13]')))
     }
 
@@ -73,7 +68,7 @@ class TracePropagationSpec extends AbstractControllerSpec {
             rabbitAdmin.purgeQueue(QUEUE)
         when:
             MockHttpServletResponse response = perform(post('/api/v1/clients'),
-                buildClientRequest(NAME, SURNAME, CLIENT_PERSONAL_CODE, CLIENT_EMAIL, CLIENT_PHONE_NUMBER), '01')
+                buildClientRequest(), '01')
         then:
             response.status < 300
         and:

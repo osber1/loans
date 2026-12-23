@@ -3,7 +3,6 @@ package io.osvaldas.backoffice.repositories.entities;
 import static io.osvaldas.api.clients.Status.REGISTERED;
 import static jakarta.persistence.CascadeType.ALL;
 import static jakarta.persistence.EnumType.STRING;
-import static jakarta.persistence.FetchType.LAZY;
 import static java.util.UUID.randomUUID;
 
 import java.time.ZonedDateTime;
@@ -65,7 +64,7 @@ public class Client {
     @NotAudited
     private ZonedDateTime activationTokenExpiresAt;
 
-    @OneToMany(mappedBy = "client", cascade = ALL, fetch = LAZY)
+    @OneToMany(mappedBy = "client", cascade = ALL)
     private Set<Loan> loans = new HashSet<>();
 
     @CreationTimestamp

@@ -13,13 +13,12 @@ import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
-public class EmailService implements EmailSender {
+public class EmailService {
 
     private final JavaMailSender mailSender;
 
     private final PropertiesConfig config;
 
-    @Override
     public void send(String receiverEmail, EmailContent content) {
         try {
             MimeMessage mimeMessage = mailSender.createMimeMessage();

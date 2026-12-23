@@ -2,9 +2,7 @@ package io.osvaldas.backoffice.infra.configuration;
 
 import static java.time.Duration.ofMinutes;
 import static org.springframework.data.redis.serializer.RedisSerializationContext.SerializationPair.fromSerializer;
-import static tools.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES;
 import static tools.jackson.databind.cfg.DateTimeFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE;
-import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS;
 import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DATES_WITH_ZONE_ID;
 
 import javax.sql.DataSource;
@@ -36,7 +34,10 @@ public class BeansConfig {
 
     @Bean
     public RedisCacheManager cacheManager(RedisConnectionFactory connectionFactory) {
-        JsonMapper mapper = configureCacheMapper(JsonMapper.builder()).build();
+        JsonMapper mapper = JsonMapper.builder()
+            .disable(ADJUST_DATES_TO_CONTEXT_TIME_ZONE)
+            .enable(WRITE_DATES_WITH_ZONE_ID)
+            .build();
         RedisCacheConfiguration loanResponseCache = RedisCacheConfiguration.defaultCacheConfig()
             .entryTtl(ofMinutes(60))
             .disableCachingNullValues()
@@ -58,14 +59,6 @@ public class BeansConfig {
                 .usingDbTime()
                 .build()
         );
-    }
-
-    private static JsonMapper.Builder configureCacheMapper(JsonMapper.Builder builder) {
-        return builder
-            .disable(FAIL_ON_UNKNOWN_PROPERTIES)
-            .disable(WRITE_DATES_AS_TIMESTAMPS)
-            .disable(ADJUST_DATES_TO_CONTEXT_TIME_ZONE)
-            .enable(WRITE_DATES_WITH_ZONE_ID);
     }
 
 }

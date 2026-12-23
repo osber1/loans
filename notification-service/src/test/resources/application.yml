@@ -7,8 +7,6 @@ spring:
           enabled: true
           max-retries: 2
           initial-interval: 50ms
-          multiplier: 1
-          max-interval: 50ms
 
 email:
   senderAddress: hello@osber.com
@@ -16,9 +14,5 @@ email:
   activationLink: http://localhost:8080/api/v1/clients/%s/activation?token=%s
 
 rabbitmq:
-  exchanges:
-    internal: internal.exchange
   queues:
     notification: notification.queue
-  routing-keys:
-    internal-notification: internal.notification.routing-key

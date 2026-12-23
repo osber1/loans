@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { CLIENT, json, openAddress, stubFetch, unreachable } from '../testing'
+import { beforeEach, expect, test } from 'vitest'
+import { CLIENT, json, laterAnswer, openAddress, stubFetch, unreachable } from '../testing'
 import { Register } from './Register'
 
 const CLIENTS = '/api/v1/clients'
@@ -17,10 +17,6 @@ beforeEach(() => {
   openAddress('/app/#/register')
 })
 
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
-
 function field(label: string) {
   return screen.getByLabelText<HTMLInputElement>(label)
 }
@@ -33,6 +29,12 @@ function fillIn(changes: Partial<typeof INPUT> = {}) {
   for (const [label, value] of Object.entries({ ...INPUT, ...changes })) {
     fireEvent.change(field(label), { target: { value } })
   }
+}
+
+function fillInAndSend(changes?: Partial<typeof INPUT>) {
+  render(<Register />)
+  fillIn(changes)
+  fireEvent.click(sendButton())
 }
 
 function input() {
@@ -59,10 +61,7 @@ test.each([
 
 test('sends all fields and says what happens next', async () => {
   const { requests } = stubFetch({ [CLIENTS]: () => json(200, CLIENT) })
-  render(<Register />)
-  fillIn()
-
-  fireEvent.click(sendButton())
+  fillInAndSend()
 
   const heading = await screen.findByRole('heading', { level: 1, name: 'Check your email' })
   expect(document.activeElement).toBe(heading)
@@ -76,10 +75,7 @@ test('sends all fields and says what happens next', async () => {
 
 test.each(Object.keys(INPUT))('sends nothing without %s', (label) => {
   const { requests } = stubFetch({ [CLIENTS]: () => json(200, CLIENT) })
-  render(<Register />)
-  fillIn({ [label]: '' })
-
-  fireEvent.click(sendButton())
+  fillInAndSend({ [label]: '' })
 
   expect(requests(CLIENTS)).toHaveLength(0)
 })
@@ -98,10 +94,7 @@ test('leaves the other rules to the API and shows all its messages with the name
     }),
   })
   const wrong = { 'First name': ' ', 'Phone number': '1', 'Personal code': 'abc' }
-  render(<Register />)
-  fillIn(wrong)
-
-  fireEvent.click(sendButton())
+  fillInAndSend(wrong)
 
   expect(await messages()).toEqual([
     'First name must be not empty.',
@@ -117,10 +110,7 @@ test('leaves the other rules to the API and shows all its messages with the name
 
 test('shows a message that belongs to no field as it is', async () => {
   stubFetch({ [CLIENTS]: () => json(409, { detail: 'Client with personal code already exists.' }) })
-  render(<Register />)
-  fillIn()
-
-  fireEvent.click(sendButton())
+  fillInAndSend()
 
   expect(await messages()).toEqual(['Client with personal code already exists.'])
   expect(input()).toEqual(INPUT)
@@ -128,9 +118,7 @@ test('shows a message that belongs to no field as it is', async () => {
 
 test('can be sent again after a failure', async () => {
   stubFetch({ [CLIENTS]: unreachable })
-  render(<Register />)
-  fillIn()
-  fireEvent.click(sendButton())
+  fillInAndSend()
   expect(await messages()).toEqual(['Try again later.'])
   expect(input()).toEqual(INPUT)
 
@@ -142,8 +130,8 @@ test('can be sent again after a failure', async () => {
 })
 
 test('is sent once, also before React has rendered again and by pressing Enter while waiting', async () => {
-  let answer: (response: Response) => void = () => {}
-  const { requests } = stubFetch({ [CLIENTS]: () => new Promise<Response>((resolve) => { answer = resolve }) })
+  const { answer, give } = laterAnswer()
+  const { requests } = stubFetch({ [CLIENTS]: answer })
   render(<Register />)
   fillIn()
   const form = sendButton().form!
@@ -156,19 +144,17 @@ test('is sent once, also before React has rendered again and by pressing Enter w
   fireEvent.submit(form)
 
   expect(requests(CLIENTS)).toHaveLength(1)
-  answer(json(200, CLIENT))
+  give(json(200, CLIENT))
   await screen.findByText('Check your email')
 })
 
 test('names the address the link was sent to, not one typed while waiting', async () => {
-  let answer: (response: Response) => void = () => {}
-  stubFetch({ [CLIENTS]: () => new Promise<Response>((resolve) => { answer = resolve }) })
-  render(<Register />)
-  fillIn()
-  fireEvent.click(sendButton())
+  const { answer, give } = laterAnswer()
+  stubFetch({ [CLIENTS]: answer })
+  fillInAndSend()
 
   fillIn({ Email: 'other@example.com' })
-  answer(json(200, CLIENT))
+  give(json(200, CLIENT))
 
   await screen.findByText(/ona@example\.com/)
 })
