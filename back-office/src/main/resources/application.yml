@@ -65,6 +65,9 @@ spring:
       include-binding-errors: always
 
 management:
+  observations:
+    enable:
+      "[spring.security]": false
   metrics:
     distribution:
       slo:

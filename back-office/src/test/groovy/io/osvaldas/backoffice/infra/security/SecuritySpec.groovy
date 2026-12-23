@@ -154,6 +154,7 @@ class SecuritySpec extends AbstractControllerSpec {
             GET    | '/swagger-ui/index.html'
             GET    | '/swagger-ui/oauth2-redirect.html'
             GET    | '/v3/api-docs'
+            GET    | '/v3/api-docs.yaml'
             GET    | '/v3/api-docs/swagger-config'
             GET    | '/login-demo.html'
             GET    | '/actuator'

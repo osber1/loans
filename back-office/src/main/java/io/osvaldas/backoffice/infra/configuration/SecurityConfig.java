@@ -37,7 +37,8 @@ public class SecurityConfig {
                 .dispatcherTypeMatchers(ERROR).permitAll()
                 .requestMatchers(POST, "/api/v1/clients", ACTIVATION).permitAll()
                 .requestMatchers(GET, ACTIVATION).permitAll()
-                .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/login-demo.html").permitAll()
+                .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/v3/api-docs.yaml").permitAll()
+                .requestMatchers("/login-demo.html").permitAll()
                 .requestMatchers("/actuator/**").permitAll()
                 .anyRequest().hasRole("admin"))
             .oauth2ResourceServer(server -> server
