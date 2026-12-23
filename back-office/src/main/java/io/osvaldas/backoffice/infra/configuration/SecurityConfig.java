@@ -58,6 +58,8 @@ public class SecurityConfig {
             .build();
     }
 
+    // CSRF attacks need a login cookie, and back-office has none: every request carries its own token
+    @SuppressWarnings("java:S4502")
     private static HttpSecurity withoutSessions(HttpSecurity http) {
         return http
             .csrf(AbstractHttpConfigurer::disable)
