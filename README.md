@@ -45,6 +45,8 @@ valid token the answer is 401, without the role 403. `guest` / `guest` is a user
 These work without a login: registering a client, the activation pages, Swagger UI, `/login-demo.html` and the actuator.
 With the `k8s` profile everything is open, because Kubernetes has no Keycloak yet.
 
+To see how a login with Keycloak works, open the [step by step login page](http://localhost:8080/login-demo.html).
+
 ## Build and test
 
 ```shell
