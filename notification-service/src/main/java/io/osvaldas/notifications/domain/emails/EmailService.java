@@ -2,7 +2,6 @@ package io.osvaldas.notifications.domain.emails;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
@@ -30,8 +29,8 @@ public class EmailService implements EmailSender {
             helper.setSubject(config.getSubject());
             helper.setFrom(config.getSenderAddress());
             mailSender.send(mimeMessage);
-        } catch (MessagingException | MailException e) {
-            throw new IllegalStateException("Failed to send email.", e);
+        } catch (MessagingException | RuntimeException e) {
+            throw new IllegalStateException("Failed to send email.", MaskedException.of(e, receiverEmail));
         }
     }
 }
