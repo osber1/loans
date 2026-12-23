@@ -2,7 +2,6 @@ import com.github.gradle.node.npm.proxy.ProxySettings
 import com.github.gradle.node.npm.task.NpmTask
 
 plugins {
-    id 'jacoco'
     alias(libs.plugins.spring.boot)
     alias(libs.plugins.node)
 }
@@ -35,9 +34,7 @@ dependencies {
     )
 
     testImplementation(
-        libs.groovy,
         libs.groovy.json,
-        libs.spock.core,
         libs.spock.spring,
         libs.spring.boot.testcontainers,
         libs.testcontainers.spock,
@@ -90,30 +87,4 @@ processResources {
 
 check {
     dependsOn(tasks.jacocoTestCoverageVerification, websiteCheck)
-}
-
-jacocoTestCoverageVerification {
-    violationRules {
-        rule {
-            limit {
-                counter = 'LINE'
-                value = 'COVEREDRATIO'
-                minimum = '0.7'.toBigDecimal()
-            }
-        }
-    }
-}
-
-jacocoTestReport {
-    dependsOn test
-    reports {
-        xml.required = true
-        html.required = providers.environmentVariable('CI').isPresent()
-        csv.required = false
-    }
-}
-
-test {
-    useJUnitPlatform()
-    finalizedBy jacocoTestReport
 }

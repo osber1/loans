@@ -18,10 +18,6 @@ tasks.named('test') {
     enabled = false
 }
 
-Provider<String> acceptanceBaseUri = providers.gradleProperty('acceptance.baseUri')
-Provider<String> acceptanceMailpitUri = providers.gradleProperty('acceptance.mailpitUri')
-Provider<String> acceptanceKeycloakUri = providers.gradleProperty('acceptance.keycloakUri')
-
 tasks.register('acceptanceTest', Test) {
     description = 'Runs the Cucumber acceptance tests against a running back-office (default http://localhost:8080).'
     group = 'verification'
@@ -30,14 +26,11 @@ tasks.register('acceptanceTest', Test) {
     classpath = sourceSets.test.runtimeClasspath
     useJUnitPlatform()
 
-    if (acceptanceBaseUri.isPresent()) {
-        systemProperty 'acceptance.baseUri', acceptanceBaseUri.get()
-    }
-    if (acceptanceMailpitUri.isPresent()) {
-        systemProperty 'acceptance.mailpitUri', acceptanceMailpitUri.get()
-    }
-    if (acceptanceKeycloakUri.isPresent()) {
-        systemProperty 'acceptance.keycloakUri', acceptanceKeycloakUri.get()
+    ['acceptance.baseUri', 'acceptance.mailpitUri', 'acceptance.keycloakUri'].each { property ->
+        Provider<String> value = providers.gradleProperty(property)
+        if (value.isPresent()) {
+            systemProperty property, value.get()
+        }
     }
 
     outputs.upToDateWhen { false }

@@ -1,33 +1,5 @@
-plugins {
-    id 'jacoco'
-}
-
 dependencies {
     implementation(
-        libs.spring.boot.starter.rabbitmq,
-        libs.spring.boot.starter.validation
+        libs.spring.boot.starter.rabbitmq
     )
-
-    testImplementation(
-        libs.groovy,
-        libs.spock.core
-    )
-
-    testRuntimeOnly(
-        libs.junit.platform.launcher
-    )
-}
-
-jacocoTestReport {
-    dependsOn test
-    reports {
-        xml.required = true
-        html.required = providers.environmentVariable('CI').isPresent()
-        csv.required = false
-    }
-}
-
-test {
-    useJUnitPlatform()
-    finalizedBy jacocoTestReport
 }

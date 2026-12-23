@@ -1,5 +1,4 @@
 plugins {
-    id 'jacoco'
     alias(libs.plugins.spring.boot)
 }
 
@@ -15,9 +14,7 @@ dependencies {
     )
 
     testImplementation(
-        libs.groovy,
         libs.groovy.json,
-        libs.spock.core,
         libs.spock.spring,
         libs.spring.boot.testcontainers,
         libs.testcontainers.rabbitmq
@@ -26,30 +23,4 @@ dependencies {
 
 check {
     dependsOn(tasks.jacocoTestCoverageVerification)
-}
-
-jacocoTestCoverageVerification {
-    violationRules {
-        rule {
-            limit {
-                counter = 'LINE'
-                value = 'COVEREDRATIO'
-                minimum = '0.7'.toBigDecimal()
-            }
-        }
-    }
-}
-
-jacocoTestReport {
-    dependsOn test
-    reports {
-        xml.required = true
-        html.required = providers.environmentVariable('CI').isPresent()
-        csv.required = false
-    }
-}
-
-test {
-    useJUnitPlatform()
-    finalizedBy jacocoTestReport
 }

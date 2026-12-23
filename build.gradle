@@ -81,6 +81,46 @@ subprojects {
         )
     }
 
+    if (name != 'acceptance-tests') {
+        apply plugin: 'jacoco'
+
+        dependencies {
+            testImplementation(
+                libs.groovy,
+                libs.spock.core
+            )
+
+            testRuntimeOnly(
+                libs.junit.platform.launcher
+            )
+        }
+
+        test {
+            useJUnitPlatform()
+            finalizedBy jacocoTestReport
+        }
+
+        jacocoTestReport {
+            dependsOn test
+            reports {
+                xml.required = true
+                html.required = providers.environmentVariable('CI').isPresent()
+            }
+        }
+
+        jacocoTestCoverageVerification {
+            violationRules {
+                rule {
+                    limit {
+                        counter = 'LINE'
+                        value = 'COVEREDRATIO'
+                        minimum = '0.7'.toBigDecimal()
+                    }
+                }
+            }
+        }
+    }
+
     plugins.withId('org.springframework.boot') {
         dependencies {
             implementation(
