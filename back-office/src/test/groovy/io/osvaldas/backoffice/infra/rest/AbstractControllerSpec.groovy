@@ -97,15 +97,19 @@ abstract class AbstractControllerSpec extends AbstractSpec {
     ThreadPoolTaskExecutor notificationRelayExecutor
 
     void cleanup() {
-        new PollingConditions(timeout: 10, delay: 0.01).eventually {
-            assert notificationRelayExecutor.activeCount == 0 && notificationRelayExecutor.queueSize == 0
-        }
+        waitForNotificationRelay()
         notificationOutboxRepository.deleteAll()
         loanRepository.deleteAll()
         clientRepository.deleteAll()
         cacheManager.cacheNames
             .stream()
             .each { cacheName -> cacheManager.getCache(cacheName).invalidate() }
+    }
+
+    void waitForNotificationRelay() {
+        new PollingConditions(timeout: 10, delay: 0.01).eventually {
+            assert notificationRelayExecutor.activeCount == 0 && notificationRelayExecutor.queueSize == 0
+        }
     }
 
     ClientRegisterRequest buildClientRequest(String clientName,
