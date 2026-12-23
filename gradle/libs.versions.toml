@@ -1,12 +1,12 @@
 [versions]
-spring_boot = "4.2.0"
+spring_boot = "4.2.1"
 spring_cloud_release = "2026.0.1"
 mapstruct = "1.6.3"
 spock = "2.5-groovy-5.0"
 cucumber = "8.1.0"
 shedlock = "7.12.0"
-error_prone_picnic = "0.31.0"
-groovy = "5.1.4"
+error_prone_picnic = "0.32.0"
+groovy = "5.1.5"
 node = "26.15.1"
 [plugins]
 spring_boot = { id = "org.springframework.boot", version.ref = "spring_boot" }
@@ -44,9 +44,9 @@ groovy_json = { module = "org.apache.groovy:groovy-json", version.ref = "groovy"
 spock_core = { module = "org.spockframework:spock-core", version.ref = "spock" }
 spock_spring = { module = "org.spockframework:spock-spring", version.ref = "spock" }
 
-wiremock = { module = "org.wiremock.integrations:wiremock-spring-boot", version = "4.4.3" }
+wiremock = { module = "org.wiremock.integrations:wiremock-spring-boot", version = "4.4.5" }
 
-open_api = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version = "3.2.1" }
+open_api = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version = "3.3.0" }
 
 prometheus = { module = "io.micrometer:micrometer-registry-prometheus" }
 
@@ -84,6 +84,6 @@ java_faker = { module = "net.datafaker:datafaker", version = "2.7.0" }
 shedlock_spring = { module = "net.javacrumbs.shedlock:shedlock-spring", version.ref = "shedlock" }
 shedlock_provider = { module = "net.javacrumbs.shedlock:shedlock-provider-jdbc-template", version.ref = "shedlock" }
 
-error_prone = { module = "com.google.errorprone:error_prone_core", version = "2.53.0" }
+error_prone = { module = "com.google.errorprone:error_prone_core", version = "2.54.0" }
 error_prone_picnic_support = { module = "tech.picnic.error-prone-support:error-prone-contrib", version.ref = "error_prone_picnic" }
 error_prone_picnic_refaster = { module = "tech.picnic.error-prone-support:refaster-runner", version.ref = "error_prone_picnic" }
