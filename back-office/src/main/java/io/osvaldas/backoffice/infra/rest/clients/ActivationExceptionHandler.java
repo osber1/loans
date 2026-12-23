@@ -2,16 +2,22 @@ package io.osvaldas.backoffice.infra.rest.clients;
 
 import static io.osvaldas.backoffice.infra.rest.clients.ActivationPages.EXPIRED_LINK_PAGE;
 import static io.osvaldas.backoffice.infra.rest.clients.ActivationPages.INVALID_LINK_PAGE;
+import static io.osvaldas.backoffice.infra.rest.clients.ActivationPages.UNAVAILABLE_PAGE;
 import static org.springframework.core.Ordered.HIGHEST_PRECEDENCE;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
+import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
 import static org.springframework.http.MediaType.TEXT_HTML_VALUE;
 
 import org.apache.tomcat.util.http.InvalidParameterException;
+import org.springframework.core.NestedRuntimeException;
 import org.springframework.core.annotation.Order;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.orm.jpa.JpaSystemException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -49,6 +55,16 @@ public class ActivationExceptionHandler extends ApiExceptionHandler {
     @ExceptionHandler(produces = TEXT_HTML_VALUE)
     public ResponseEntity<String> showLinkPage(InvalidParameterException e) {
         return page(BAD_REQUEST, INVALID_LINK_PAGE, e);
+    }
+
+    @ExceptionHandler(produces = TEXT_HTML_VALUE, value = {
+        CannotCreateTransactionException.class,
+        DataAccessResourceFailureException.class,
+        JpaSystemException.class
+    })
+    public ResponseEntity<String> showUnavailablePage(NestedRuntimeException e) {
+        rethrowUnlessDatabaseUnavailable(e);
+        return page(SERVICE_UNAVAILABLE, UNAVAILABLE_PAGE, e);
     }
 
     /** Rethrowing makes Spring fall back to the default error response, as for an undecodable parameter elsewhere. */
