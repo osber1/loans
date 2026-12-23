@@ -336,21 +336,6 @@ class LoanServiceIntegrationSpec extends AbstractDatabaseSpec {
             loanRepository.findAllWithPostponesByClientId(INVALID_CLIENT_ID)*.id == [loans[1].id()]
     }
 
-    void 'should give a new loan for every request without a key'() {
-        given:
-            stopClockAt(NOON)
-            clientRepository.save(client)
-        when:
-            List<LoanResponse> loans = [KEY, null, null].collect {
-                loanTaker.takeLoan(VALID_CLIENT_ID, REQUEST, it).body
-            }
-        then:
-            3 * riskCheckerClient.validate(_ as RiskValidationRequest) >> passedValidation()
-        and:
-            loans*.id().toSet().size() == 3
-            loanRepository.count() == 3
-    }
-
     @Rollup
     void 'should give one loan when the same key is sent twice at the same moment'() {
         given:

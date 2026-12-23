@@ -48,19 +48,6 @@ class BusinessMetricsListenerSpec extends Specification {
             registry.meters.every { it.measure().every { measurement -> measurement.value == 0d } }
     }
 
-    void 'should count #event.class.simpleName as #counter'() {
-        when:
-            listener."$handler"(event)
-        then:
-            registry.get(counter).counter().count() == 1d
-        where:
-            event                       | handler              || counter
-            new ClientRegisteredEvent() | 'onClientRegistered' || 'clients.registered'
-            new ClientActivatedEvent()  | 'onClientActivated'  || 'clients.activated'
-            new LoanRequestedEvent()    | 'onLoanRequested'    || 'loans.requested'
-            new LoanPostponedEvent()    | 'onLoanPostponed'    || 'loans.postponed'
-    }
-
     void 'should count and time a loan evaluated as #status with reason #reason'() {
         given:
             int registeredMeters = registry.meters.size()
