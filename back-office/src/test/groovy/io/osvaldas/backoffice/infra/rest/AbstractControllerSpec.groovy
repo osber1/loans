@@ -39,6 +39,7 @@ import tools.jackson.databind.ObjectMapper
 import io.osvaldas.api.clients.ClientRegisterRequest
 import io.osvaldas.api.loans.LoanRequest
 import io.osvaldas.backoffice.AbstractSpec
+import io.osvaldas.backoffice.AdminRequestsConfig
 import io.osvaldas.backoffice.SharedPostgres
 import io.osvaldas.backoffice.repositories.ClientRepository
 import io.osvaldas.backoffice.repositories.LoanRepository
@@ -50,7 +51,7 @@ import spock.util.concurrent.PollingConditions
 @ActiveProfiles('test')
 @AutoConfigureMockMvc
 @EnableWireMock([@ConfigureWireMock(baseUrlProperties = 'risk.checker.url')])
-@ContextConfiguration(classes = [TestClockConfig, TestRabbitTopologyConfig])
+@ContextConfiguration(classes = [TestClockConfig, TestRabbitTopologyConfig, AdminRequestsConfig])
 @SpringBootTest(properties = 'spring.main.allow-bean-definition-overriding=true')
 abstract class AbstractControllerSpec extends AbstractSpec {
 

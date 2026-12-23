@@ -26,6 +26,10 @@ public class LoansStepDefinitions {
 
     private static final String MAILPIT_URI = configured("acceptance.mailpitUri", "ACCEPTANCE_MAILPIT_URI", "http://localhost:8025");
 
+    private static final String KEYCLOAK_URI = configured("acceptance.keycloakUri", "ACCEPTANCE_KEYCLOAK_URI", "http://localhost:8180");
+
+    private static final String NO_LOGIN = "none";
+
     private static final int EMAIL_ATTEMPTS = 20;
 
     private static final long EMAIL_POLL_MILLIS = 500;
@@ -59,7 +63,7 @@ public class LoansStepDefinitions {
 
     @When("loan is taken with amount {int}")
     public void loanIsTakenWithAmount(int amount) {
-        request()
+        adminRequest()
             .queryParam("clientId", clientId)
             .body(buildLoanRequest(valueOf(amount)))
             .post("/api/v1/loans")
@@ -68,7 +72,7 @@ public class LoansStepDefinitions {
 
     @Then("loan is given")
     public void loanIsGiven() {
-        Response response = request()
+        Response response = adminRequest()
             .queryParam("clientId", clientId)
             .get("/api/v1/loans");
 
@@ -82,7 +86,7 @@ public class LoansStepDefinitions {
 
     @When("extension is taken")
     public void extensionIsTaken() {
-        request()
+        adminRequest()
             .queryParam("loanId", loanId)
             .post("/api/v1/loans/extensions")
             .then().assertThat().statusCode(200);
@@ -90,7 +94,7 @@ public class LoansStepDefinitions {
 
     @Then("extension is given")
     public void extensionIsGiven() {
-        Response response = request()
+        Response response = adminRequest()
             .queryParam("clientId", clientId)
             .get("/api/v1/loans");
 
@@ -158,6 +162,20 @@ public class LoansStepDefinitions {
         return given()
             .header("Content-Type", "application/json")
             .baseUri(BASE_URI);
+    }
+
+    private static RequestSpecification adminRequest() {
+        return KEYCLOAK_URI.equals(NO_LOGIN) ? request() : request().auth().oauth2(adminToken());
+    }
+
+    private static String adminToken() {
+        return given()
+            .baseUri(KEYCLOAK_URI)
+            .auth().preemptive().basic("acceptance-test", "acceptance-test-secret")
+            .formParam("grant_type", "client_credentials")
+            .post("/realms/loans/protocol/openid-connect/token")
+            .then().assertThat().statusCode(200)
+            .extract().path("access_token");
     }
 
     private static void responseSuccess(Response response) {

@@ -67,6 +67,14 @@ class QueryTracingSpec extends AbstractControllerSpec {
             hasNoPersonalData(spans)
     }
 
+    void 'should not export the steps of Spring Security'() {
+        when:
+            registerClient()
+        then:
+            spanExporter.finishedSpanItems.any { it.kind == SERVER }
+            !spanExporter.finishedSpanItems.any { it.name =~ /security|authenticate|authorize/ }
+    }
+
     void 'should not export the queries outside a request'() {
         when:
             clientRepository.existsByPersonalCode(CLIENT_PERSONAL_CODE)

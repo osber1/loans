@@ -51,12 +51,23 @@ spring:
     template:
       mandatory: true
       observation-enabled: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/loans
+          jwk-set-uri: http://localhost:8180/realms/loans/protocol/openid-connect/certs
+          authorities-claim-expressions: "[realm_access][roles]"
+          authority-prefix: ROLE_
   web:
     error:
       include-message: always
       include-binding-errors: always
 
 management:
+  observations:
+    enable:
+      "[spring.security]": false
   metrics:
     distribution:
       slo:
@@ -85,6 +96,10 @@ jdbc:
 
 springdoc:
   show-actuator: true
+  swagger-ui:
+    oauth:
+      client-id: loans-web
+      use-pkce-with-authorization-code-grant: true
 
 info:
   application:

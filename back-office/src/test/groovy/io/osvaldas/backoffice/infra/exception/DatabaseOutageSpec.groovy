@@ -9,6 +9,7 @@ import java.time.Duration
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.context.annotation.Import
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.MockMvc
@@ -16,10 +17,12 @@ import org.springframework.test.web.servlet.MockMvc
 import tools.jackson.databind.ObjectMapper
 
 import io.osvaldas.backoffice.AbstractSpec
+import io.osvaldas.backoffice.AdminRequestsConfig
 
 /** The properties after the URL let the application start without a database. */
 @ActiveProfiles('test')
 @AutoConfigureMockMvc
+@Import(AdminRequestsConfig)
 @SpringBootTest(properties = [
     'spring.datasource.url=jdbc:postgresql://localhost:1/loans',
     'spring.datasource.hikari.initialization-fail-timeout=-1',
