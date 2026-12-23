@@ -19,6 +19,7 @@ tasks.named('test') {
 
 Provider<String> acceptanceBaseUri = providers.gradleProperty('acceptance.baseUri')
 Provider<String> acceptanceMailpitUri = providers.gradleProperty('acceptance.mailpitUri')
+Provider<String> acceptanceKeycloakUri = providers.gradleProperty('acceptance.keycloakUri')
 
 tasks.register('acceptanceTest', Test) {
     description = 'Runs the Cucumber acceptance tests against a running back-office (default http://localhost:8080).'
@@ -33,6 +34,9 @@ tasks.register('acceptanceTest', Test) {
     }
     if (acceptanceMailpitUri.isPresent()) {
         systemProperty 'acceptance.mailpitUri', acceptanceMailpitUri.get()
+    }
+    if (acceptanceKeycloakUri.isPresent()) {
+        systemProperty 'acceptance.keycloakUri', acceptanceKeycloakUri.get()
     }
 
     outputs.upToDateWhen { false }

@@ -32,9 +32,18 @@ You need Docker and Java 25.
 
 Then try it in [Swagger UI](http://localhost:8080/swagger-ui.html):
 
-1) Register a client, open the activation link from the email in [Mailpit](http://localhost:8025) and confirm the activation.
-2) Take a loan.
-3) Postpone the loan.
+1) Select "Authorize" and log in as `admin` / `admin`. Leave the client secret empty. The login lasts 5 minutes.
+2) Register a client, open the activation link from the email in [Mailpit](http://localhost:8025) and confirm the activation.
+3) Take a loan.
+4) Postpone the loan.
+
+### Login
+
+Back-office accepts only requests with a token from [Keycloak](http://localhost:8180) that has the `admin` role. Without a
+valid token the answer is 401, without the role 403. `guest` / `guest` is a user without the role.
+
+These work without a login: registering a client, the activation pages, Swagger UI, `/login-demo.html` and the actuator.
+With the `k8s` profile everything is open, because Kubernetes has no Keycloak yet.
 
 ## Build and test
 
@@ -59,10 +68,13 @@ The scenarios need the whole stack, so they are not part of `check` or CI. Start
 ./gradlew :acceptance-tests:acceptanceTest
 ```
 
-| Gradle property          | Environment variable     | Default                 |
-|--------------------------|--------------------------|-------------------------|
-| `acceptance.baseUri`     | `ACCEPTANCE_BASE_URI`    | `http://localhost:8080` |
-| `acceptance.mailpitUri`  | `ACCEPTANCE_MAILPIT_URI` | `http://localhost:8025` |
+| Gradle property          | Environment variable      | Default                 |
+|--------------------------|---------------------------|-------------------------|
+| `acceptance.baseUri`     | `ACCEPTANCE_BASE_URI`     | `http://localhost:8080` |
+| `acceptance.mailpitUri`  | `ACCEPTANCE_MAILPIT_URI`  | `http://localhost:8025` |
+| `acceptance.keycloakUri` | `ACCEPTANCE_KEYCLOAK_URI` | `http://localhost:8180` |
+
+Set `acceptance.keycloakUri` to `none` to run without a login, as on Kubernetes.
 
 The HTML report is written to `acceptance-tests/build/reports/cucumber/cucumber.html`.
 

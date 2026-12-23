@@ -3,7 +3,9 @@ package io.osvaldas.backoffice.infra.exception;
 import static io.osvaldas.api.util.ExceptionMessages.CLIENT_ALREADY_EXIST;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static org.springframework.http.HttpStatus.CONFLICT;
+import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
+import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 
 import java.sql.SQLException;
 import java.sql.SQLTransientConnectionException;
@@ -23,6 +25,9 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.orm.jpa.JpaSystemException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AuthenticationServiceException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
@@ -52,6 +57,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     static final String DOWNSTREAM_UNAVAILABLE = "A downstream service is unavailable. Try again later.";
 
     static final String DATABASE_UNAVAILABLE = "The database is unavailable. Try again later.";
+
+    static final String LOGIN_NEEDED = "This needs a valid token. Log in and try again.";
+
+    static final String ROLE_MISSING = "Your account doesn't have the role this needs.";
+
+    static final String LOGIN_UNAVAILABLE = "The login service is unavailable. Try again later.";
 
     private static final List<String> CONNECTION_FAILURE_STATES = List.of("08", "57P");
 
@@ -85,6 +96,21 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     public ProblemDetail handleDatabaseFailure(NestedRuntimeException e) {
         rethrowUnlessDatabaseUnavailable(e);
         return problem(SERVICE_UNAVAILABLE, DATABASE_UNAVAILABLE, e);
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ProblemDetail handleAuthenticationException(AuthenticationException e) {
+        return problem(UNAUTHORIZED, LOGIN_NEEDED, e);
+    }
+
+    @ExceptionHandler(AuthenticationServiceException.class)
+    public ProblemDetail handleAuthenticationServiceException(AuthenticationServiceException e) {
+        return problem(SERVICE_UNAVAILABLE, LOGIN_UNAVAILABLE, e);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ProblemDetail handleAccessDenied(AccessDeniedException e) {
+        return problem(FORBIDDEN, ROLE_MISSING, e);
     }
 
     @Override
