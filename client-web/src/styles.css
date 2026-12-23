@@ -65,6 +65,7 @@ a {
 }
 
 .button {
+  display: inline-block;
   padding: 14px 28px;
   background: var(--primary);
   border: 1px solid var(--primary);
@@ -73,6 +74,7 @@ a {
   font: inherit;
   font-weight: 600;
   line-height: 20px;
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -115,14 +117,10 @@ a {
 }
 
 .error {
+  margin-bottom: 20px;
   color: var(--error);
   font-size: 14px;
-  font-weight: 400;
   line-height: 22px;
-}
-
-div.error {
-  margin-bottom: 20px;
 }
 
 .error p {
@@ -132,17 +130,6 @@ div.error {
 :focus-visible {
   outline: 3px solid var(--primary);
   outline-offset: 2px;
-}
-
-@media (max-width: 480px) {
-  .card {
-    padding: 28px 20px;
-  }
-}
-
-a.button {
-  display: inline-block;
-  text-decoration: none;
 }
 
 .title {
@@ -257,6 +244,10 @@ h1:focus {
 }
 
 @media (max-width: 480px) {
+  .card {
+    padding: 28px 20px;
+  }
+
   .loans span:nth-of-type(2) {
     width: 100%;
   }
