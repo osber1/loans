@@ -12,6 +12,7 @@ import static org.springframework.transaction.annotation.Propagation.MANDATORY;
 import java.time.Clock;
 import java.time.ZonedDateTime;
 import java.util.Objects;
+import java.util.Optional;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -77,6 +78,14 @@ public class ClientService {
     @Transactional(readOnly = true)
     public Client getClient(String id) {
         return findClient(id);
+    }
+
+    @Transactional(readOnly = true)
+    public void requireActiveClient(String id) {
+        Optional.ofNullable(id)
+            .flatMap(clientRepository::findById)
+            .filter(client -> ACTIVE == client.getStatus())
+            .orElseThrow(InactiveClientAccessException::new);
     }
 
     @Transactional(propagation = MANDATORY)

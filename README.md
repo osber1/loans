@@ -42,6 +42,9 @@ Then try it in [Swagger UI](http://localhost:8080/swagger-ui.html):
 Back-office accepts only requests with a token from [Keycloak](http://localhost:8180) that has the `admin` role. Without a
 valid token the answer is 401, without the role 403. `guest` / `guest` is a user without the role.
 
+The addresses under `/api/v1/me` are for clients instead: they need the `client` role and an active client. A client sees
+only their own details and loans there, and can take or postpone a loan.
+
 These work without a login: registering a client, the activation pages, Swagger UI, `/login-demo.html` and the actuator.
 
 To see how a login with Keycloak works, open the [step by step login page](http://localhost:8080/login-demo.html).

@@ -1,8 +1,6 @@
 package io.osvaldas.backoffice.infra.rest.loans;
 
 import static io.osvaldas.backoffice.infra.configuration.BeansConfig.LOAN_RESPONSE_CACHE;
-import static org.springframework.http.HttpStatus.ACCEPTED;
-import static org.springframework.http.HttpStatus.OK;
 
 import java.util.Collection;
 
@@ -19,14 +17,10 @@ import org.springframework.web.bind.annotation.RestController;
 import io.osvaldas.api.loans.LoanRequest;
 import io.osvaldas.api.loans.LoanResponse;
 import io.osvaldas.backoffice.domain.loans.LoanService;
-import io.osvaldas.backoffice.domain.loans.RiskCheckerUnavailableException;
-import io.osvaldas.backoffice.repositories.entities.Loan;
 import io.osvaldas.backoffice.repositories.mapper.LoanMapper;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
-@Slf4j
 @RestController
 @AllArgsConstructor
 @RequestMapping("api/v1")
@@ -35,6 +29,8 @@ public class LoansController {
     private final LoanService service;
 
     private final LoanMapper loanMapper;
+
+    private final LoanTaker loanTaker;
 
     @Cacheable(cacheNames = LOAN_RESPONSE_CACHE, key = "#loanId")
     @GetMapping("loans/{loanId}")
@@ -49,14 +45,6 @@ public class LoansController {
 
     @PostMapping("loans")
     public ResponseEntity<LoanResponse> takeLoan(@RequestParam String clientId, @Valid @RequestBody LoanRequest request) {
-        Loan loan = loanMapper.map(request);
-        Loan takenLoan = service.addLoan(loan, clientId);
-        try {
-            service.validate(takenLoan, clientId);
-        } catch (RiskCheckerUnavailableException e) {
-            log.warn("Risk checker is unavailable, loan {} will be evaluated later", takenLoan.getId(), e);
-            return ResponseEntity.status(ACCEPTED).body(loanMapper.map(takenLoan));
-        }
-        return ResponseEntity.status(OK).body(loanMapper.map(takenLoan));
+        return loanTaker.takeLoan(clientId, request);
     }
 }

@@ -53,6 +53,24 @@ class LoanRepositorySpec extends AbstractDatabaseSpec {
             findNotEvaluated(now().plusMinutes(1), saved[4].id, 2).empty
     }
 
+    void 'should find a loan with its postpones only for its own client'() {
+        given:
+            Loan saved = saveLoan(entityManager.persist(client), OPEN)
+            saved.returnDate = DATE
+            saved.postponeLoan(7, 1.5)
+            entityManager.flush()
+            entityManager.clear()
+        when:
+            Loan found = repository.findWithPostponesByIdAndClientId(saved.id, VALID_CLIENT_ID).get()
+        then:
+            found.id == saved.id
+            Hibernate.isInitialized(found.loanPostpones)
+            found.loanPostpones.size() == 1
+        and:
+            repository.findWithPostponesByIdAndClientId(saved.id, INVALID_CLIENT_ID).empty
+            repository.findWithPostponesByIdAndClientId(saved.id + 1, VALID_CLIENT_ID).empty
+    }
+
     private List<Loan> findNotEvaluated(ZonedDateTime createdBefore, long afterId = 0, int limit = 10) {
         repository.findBatchWithClient(NOT_EVALUATED, createdBefore, afterId, Limit.of(limit))
     }
