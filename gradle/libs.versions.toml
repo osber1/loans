@@ -4,6 +4,7 @@ spring_cloud_release = "2026.0.1"
 mapstruct = "1.6.3"
 spock = "2.5-groovy-5.0"
 cucumber = "8.1.0"
+rest_assured = "7.0.1"
 shedlock = "7.12.0"
 error_prone_picnic = "0.32.0"
 groovy = "5.1.5"
@@ -77,7 +78,8 @@ cucumber_junit_platform_engine = { module = "io.cucumber:cucumber-junit-platform
 junit_platform_suite = { module = "org.junit.platform:junit-platform-suite" }
 junit_platform_launcher = { module = "org.junit.platform:junit-platform-launcher" }
 
-rest_assured = { module = "io.rest-assured:rest-assured", version = "7.0.1" }
+rest_assured = { module = "io.rest-assured:rest-assured", version.ref = "rest_assured" }
+rest_assured_json_path = { module = "io.rest-assured:json-path-gpath", version.ref = "rest_assured" }
 
 java_faker = { module = "net.datafaker:datafaker", version = "3.0.0" }
 
