@@ -40,6 +40,7 @@ button.toggle { padding: 0 4px; border: 0; background: none; color: #1f5eff; fon
 code, pre, .parameters dt, .parameters .value { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 13px; line-height: 20px; }
 code, pre, dd { overflow-wrap: anywhere; }
+#staff-request { margin-top: 12px; }
 pre { margin: 0; padding: 12px 16px; background: #f1f4f9; border-radius: 8px; color: #14213d; white-space: pre-wrap; }
 .answer pre { max-height: 420px; margin-top: 12px; overflow: auto; }
 .verdict { margin-top: 24px; padding: 12px 16px; border-left: 4px solid #5b6880; background: #f8fafc; }
@@ -188,7 +189,7 @@ secret.</p>
 <h2>Try again</h2>
 <p><strong>Start again</strong> makes this page forget the code and the token. Keycloak still remembers you and won't ask
 for the password.</p>
-<p><strong>Log out</strong> also makes Keycloak forget you, so that you can log in as the other user. If this
+<p><strong>Log out</strong> also makes Keycloak forget you, so that you can log in as another user. If this
 page has no token yet, Keycloak asks you to confirm.</p>
 <p class="actions">
 <button type="button" class="secondary" id="start-again">Start again</button>
@@ -613,7 +614,7 @@ function findProblem(parameters) {
     return ['failed', 'The login didn\'t work', `Keycloak answered: ${parameters.get('error')} (${description}). You can try again in step 2.`];
   }
   if (parameters.get('state') === LOGGED_OUT) {
-    return ['accepted', 'You are logged out', 'Keycloak will ask for a password again. You can now log in as the other user.'];
+    return ['accepted', 'You are logged out', 'Keycloak will ask for a password again. You can now log in as another user.'];
   }
   if (parameters.get('state') !== flow.state) {
     return ['failed', 'This answer doesn\'t belong to our login', 'The state in the address is missing or isn\'t the one '
