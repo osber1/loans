@@ -1,11 +1,11 @@
 [versions]
 spring_boot = "4.2.1"
 spring_cloud_release = "2026.0.1"
-mapstruct = "1.6.3"
+mapstruct = "1.7.0"
 spock = "2.5-groovy-5.0"
 cucumber = "8.1.0"
 rest_assured = "7.0.1"
-shedlock = "7.12.0"
+shedlock = "7.13.0"
 error_prone_picnic = "0.32.0"
 groovy = "5.1.5"
 node = "26.15.1"
@@ -46,9 +46,9 @@ groovy_json = { module = "org.apache.groovy:groovy-json", version.ref = "groovy"
 spock_core = { module = "org.spockframework:spock-core", version.ref = "spock" }
 spock_spring = { module = "org.spockframework:spock-spring", version.ref = "spock" }
 
-wiremock = { module = "org.wiremock.integrations:wiremock-spring-boot", version = "4.4.5" }
+wiremock = { module = "org.wiremock.integrations:wiremock-spring-boot", version = "4.4.7" }
 
-open_api = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version = "3.3.0" }
+open_api = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version = "3.3.1" }
 
 prometheus = { module = "io.micrometer:micrometer-registry-prometheus" }
 
